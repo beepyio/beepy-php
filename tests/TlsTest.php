@@ -107,8 +107,9 @@ final class TlsTest extends TestCase
 
     public function test_what_a_proxy_says_about_the_way_is_not_the_answer(): void
     {
-        $this->proxy(Server::answer('', '302 Sign in first', 'Location: http://127.0.0.1/'));
+        $proxy = $this->proxy(Server::answer('', '302 Sign in first', 'Location: http://127.0.0.1/'));
         self::assertNotSame('redirect', self::reasonOf('https://api.example.invalid'));
+        self::assertCount(1, $proxy->requests());
     }
 
     private function proxy(string $answer): Server
