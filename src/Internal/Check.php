@@ -45,6 +45,40 @@ final class Check
         return rawurlencode($value);
     }
 
+    /**
+     * A method as `request` takes it.
+     *
+     * @return non-empty-string
+     */
+    public static function method(string $method): string
+    {
+        if (preg_match('/^[A-Z]+$/D', $method) !== 1) {
+            throw new ConfigException('method must be written in capital letters, such as GET');
+        }
+
+        return $method;
+    }
+
+    /**
+     * A path as `request` takes it. It stands right behind the API address, so it must not be able to change where the
+     * key goes.
+     *
+     * @return non-empty-string
+     */
+    public static function path(string $path): string
+    {
+        if (preg_match('~^/v1/[\x21-\x7e]*$~D', $path) !== 1 || strpbrk($path, '?#\\') !== false) {
+            throw new ConfigException('path must start with /v1/ and be percent-encoded, without ?, # or \\; a query goes into query');
+        }
+        foreach (explode('/', str_ireplace('%2e', '.', $path)) as $segment) {
+            if ($segment === '.' || $segment === '..') {
+                throw new ConfigException('path must not have a segment . or .., which a server may read as another path');
+            }
+        }
+
+        return $path;
+    }
+
     /** A value that a header can carry. */
     public static function headerText(string $name, string $value): string
     {

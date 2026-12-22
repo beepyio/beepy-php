@@ -12,7 +12,9 @@ use Beepy\Exception\ApiException;
 use Beepy\Exception\BeepyException;
 use Beepy\Exception\ConfigException;
 use Beepy\Exception\NetworkException;
+use Beepy\Internal\Answer;
 use Beepy\Internal\Clock;
+use Beepy\Model\Ask;
 use Beepy\Version;
 use Beepy\WaitResult;
 
@@ -44,9 +46,9 @@ final class KitDriver
         foreach ($interface['ops'] as $op) {
             $this->ops[$op['op']] = $op;
         }
-        /** @var array{returned: list<array{name: string, fields: list<array{name: string, type: string}>}>} $models */
+        /** @var array{returned: list<array{name: string, fields: list<array{name: string, type: string}>}>, ours: list<array{name: string, fields: list<array{name: string, type: string}>}>} $models */
         $models = self::file("{$kitFolder}/interface/models.json");
-        foreach ($models['returned'] as $model) {
+        foreach ([...$models['returned'], ...$models['ours']] as $model) {
             foreach ($model['fields'] as $field) {
                 if (str_starts_with($field['type'], 'map<')) {
                     $this->maps["{$model['name']}.{$field['name']}"] = true;
@@ -147,12 +149,31 @@ final class KitDriver
         self::setClock($client, new KitClock($message['kit_url'], (float) $message['now_ms']));
 
         $op = $this->ops[$message['op']] ?? null;
-        $method = $op === null ? null : self::method($client, $op['names']['php']['access']);
+        $on = $op !== null && isset($op['on']) ? self::holder($message['args']) : $client;
+        $method = $op === null ? null : self::method($on, $op['names']['php']['access']);
         if ($op === null || $method === null) {
             throw new \LogicException("no op {$message['op']}");
         }
 
         return $method(...self::arguments($op, $message['args']));
+    }
+
+    /**
+     * The ask or the result that a call without a request is made on. The arguments keep what is for the method.
+     *
+     * @param  array<string, mixed>  $args
+     */
+    private static function holder(array &$args): Ask|WaitResult
+    {
+        $result = $args['result'] ?? null;
+        $sent = $result instanceof \stdClass ? $result->ask : $args['ask'] ?? null;
+        $ask = (new Answer(200, [], json_encode($sent, JSON_THROW_ON_ERROR)))->read(Ask::class);
+        unset($args['ask'], $args['result']);
+        if (! $result instanceof \stdClass) {
+            return $ask;
+        }
+
+        return new WaitResult($ask, is_string($result->end) ? $result->end : throw new \LogicException('a result without an end'));
     }
 
     /**
@@ -176,7 +197,8 @@ final class KitDriver
     }
 
     /**
-     * The arguments of the method: those without a name first, then the options of the call.
+     * The arguments of the method in their order, by name from the first one that is left out, then the options of the
+     * call.
      *
      * @param  Op  $op
      * @param  array<string, mixed>  $args
@@ -185,12 +207,16 @@ final class KitDriver
     private static function arguments(array $op, array $args): array
     {
         $arguments = [];
+        $inOrder = true;
         foreach ($op['arguments'] as ['name' => $name, 'in' => $in]) {
             if (! array_key_exists($name, $args)) {
+                $inOrder = false;
+
                 continue;
             }
             $value = $args[$name];
-            $arguments[] = in_array($in, ['body', 'query'], true) && $value instanceof \stdClass ? get_object_vars($value) : $value;
+            $isArray = in_array($in, ['body', 'query'], true) || $name === 'query';
+            $arguments[$inOrder ? count($arguments) : self::CALL_OPTIONS[$name] ?? $name] = $isArray && $value instanceof \stdClass ? get_object_vars($value) : $value;
             unset($args[$name]);
         }
         foreach ($args as $name => $value) {

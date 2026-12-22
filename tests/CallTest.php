@@ -34,6 +34,7 @@ final class CallTest extends TestCase
     {
         yield 'key.revoke' => [static fn(Beepy $beepy) => $beepy->key()->revoke(), 204];
         yield 'posts.retract' => [static fn(Beepy $beepy) => $beepy->posts()->retract('p'), 204];
+        yield 'runs.update' => [static fn(Beepy $beepy) => $beepy->runs()->update('r', ['progress' => 0]), 202];
         yield 'runs.heartbeat' => [static fn(Beepy $beepy) => $beepy->runs()->heartbeat('r'), 202];
     }
 
@@ -132,11 +133,16 @@ final class CallTest extends TestCase
             static fn(Beepy $beepy, ?string $key) => $beepy->posts()->create(['title' => 'Done'], idempotencyKey: $key),
             static fn(Beepy $beepy, ?string $key) => $beepy->asks()->create(['title' => 'Ship?'], idempotencyKey: $key),
             static fn(Beepy $beepy, ?string $key) => $beepy->asks()->createAndWait(['title' => 'Ship?'], idempotencyKey: $key),
+            static fn(Beepy $beepy, ?string $key) => $beepy->runs()->start(['run_key' => 'a', 'title' => 'Backup'], idempotencyKey: $key),
+            static fn(Beepy $beepy, ?string $key) => $beepy->runs()->end('a', ['result' => 'succeeded'], idempotencyKey: $key),
         ];
         foreach ($calls as $call) {
             self::assertTrue($replayed('201 Created', static fn(Beepy $beepy) => $call($beepy, 'own-key')));
             self::assertFalse($replayed('201 Created', static fn(Beepy $beepy) => $call($beepy, null)));
         }
+        // A run that is there already answers 200, whoever made the key.
+        self::assertTrue($replayed('200 OK', static fn(Beepy $beepy) => $beepy->runs()->start(['run_key' => 'a'])));
+        self::assertFalse($replayed('200 OK', static fn(Beepy $beepy) => $beepy->runs()->end('a', ['result' => 'failed'])));
     }
 
     public function test_the_read_when_the_time_is_up_is_tried_once(): void
@@ -172,5 +178,32 @@ final class CallTest extends TestCase
         $server = new Server(Server::answer('{"id": "' . self::ID . '", "metadata": {"max": 9223372036854775807, "min": -9223372036854775808, "in": [9007199254740993]}}'));
         $ask = self::client($server)->asks()->get(self::ID);
         self::assertSame(['max' => PHP_INT_MAX, 'min' => PHP_INT_MIN, 'in' => [9007199254740993]], $ask->metadata);
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function answers(): iterable
+    {
+        yield 'the option alone' => ['{"options": ["approve"]}', true];
+        yield 'twice' => ['{"options": ["approve", "approve"]}', false];
+        yield 'with another one' => ['{"options": ["approve", "deny"]}', false];
+        yield 'in capitals' => ['{"options": ["Approve"]}', false];
+        yield 'none' => ['{"options": []}', false];
+        yield 'only a text' => ['{"text": "approve"}', false];
+        yield 'nothing' => ['{}', false];
+    }
+
+    #[DataProvider('answers')]
+    public function test_approved_is_the_one_option_and_nothing_else(string $answer, bool $approved): void
+    {
+        $fields = '"answer": {"answers": {"confirm": ' . $answer . '}}';
+        foreach (['answered' => $approved, 'pending' => false, 'expired' => false, 'cancelled' => false, 'ANSWERED' => false, '' => false] as $status => $expected) {
+            $server = new Server(Server::answer('{"id": "' . self::ID . '", "status": "' . $status . '", ' . $fields . '}'));
+            $ask = self::client($server)->asks()->get(self::ID);
+            self::assertSame($expected, $ask->approved());
+            self::assertFalse($ask->approved('other'));
+            self::assertFalse($ask->approved(option: 'other'));
+            self::assertSame($expected, (new WaitResult($ask, 'answered'))->approved());
+            self::assertFalse((new WaitResult($ask, 'open'))->approved());
+        }
     }
 }

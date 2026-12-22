@@ -13,6 +13,7 @@ use Beepy\Internal\Http;
 use Beepy\Internal\Json;
 use Beepy\Internal\Wait;
 use Beepy\Model\Ask;
+use Beepy\Model\Page;
 use Beepy\WaitResult;
 
 /** Asks: questions that people answer in the Beepy app. */
@@ -42,6 +43,17 @@ final readonly class Asks
     public function get(string $askId): Ask
     {
         return $this->http->call('GET', self::path($askId))->ask($askId);
+    }
+
+    /**
+     * One page of asks. Give the page's `next_cursor` as `cursor` for the next one.
+     *
+     * @param  array<string, mixed>  $filters  `ref`, `status`, `channel_id`, `limit` and `cursor`.
+     * @return Page<Ask>
+     */
+    public function list(array $filters = []): Page
+    {
+        return $this->http->call('GET', '/v1/asks', query: $filters)->page(Ask::class);
     }
 
     /** Cancels an ask that is still pending. One that is already answered is an error; its `$problem->ask` says how. */

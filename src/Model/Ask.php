@@ -111,4 +111,19 @@ final readonly class Ask implements FromFields
         $this->retry_after_s = $from->numberOrNull('retry_after_s');
         $this->extra = $from->extra();
     }
+
+    /**
+     * Whether somebody chose exactly this one option. Everything else is false: no answer yet, an ask that expired or was
+     * cancelled, another option, this one together with another, or a text.
+     *
+     * The answer of a stand-in counts, and so does the made-up answer to a test key. Look at `answered_as` and `source` of
+     * the answer when they must not.
+     *
+     * @param  string  $question  The `key` of the question.
+     * @param  string  $option  The `key` of the option.
+     */
+    public function approved(string $question = 'confirm', string $option = 'approve'): bool
+    {
+        return $this->status === 'answered' && ($this->answer->answers[$question]->options ?? null) === [$option];
+    }
 }

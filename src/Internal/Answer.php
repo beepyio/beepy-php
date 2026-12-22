@@ -11,6 +11,7 @@ use Beepy\Exception\ApiException;
 use Beepy\Model\Ask;
 use Beepy\Model\Page;
 use Beepy\Model\Problem;
+use Beepy\RawResponse;
 
 /**
  * An HTTP answer, whatever its status.
@@ -94,6 +95,23 @@ final readonly class Answer
     private function sameAsk(string $askId, Ask $ask): Ask
     {
         return strcasecmp($ask->id, $askId) === 0 ? $ask : throw $this->unreadable();
+    }
+
+    /** The whole of a `2xx` answer. */
+    public function raw(): RawResponse
+    {
+        try {
+            $json = $this->body === '' ? null : Json::plain(Json::read($this->body));
+        } catch (\JsonException) {
+            throw $this->unreadable();
+        }
+        $headers = [];
+        foreach ($this->headers as [$name, $value]) {
+            $name = strtolower($name);
+            $headers[$name] = isset($headers[$name]) ? "{$headers[$name]}, {$value}" : $value;
+        }
+
+        return new RawResponse($this->status, $headers, $json);
     }
 
     /** For a call that returns nothing: any other `2xx`, such as the page of a proxy, does not say that it was done. */

@@ -12,6 +12,7 @@ use Beepy\Exception\ConfigException;
 use Beepy\Internal\Address;
 use Beepy\Internal\Check;
 use Beepy\Internal\Http;
+use Beepy\Internal\Json;
 use Beepy\Internal\Transport;
 use Beepy\Resource\Asks;
 use Beepy\Resource\Channels;
@@ -105,6 +106,34 @@ final class Beepy
     public function channels(): Channels
     {
         return new Channels($this->http);
+    }
+
+    /**
+     * Calls any operation of the API, also one this release has no method for, with the same key, errors and retries.
+     *
+     * A `GET` and a `DELETE` are tried again like every other call; any other method only with an idempotency key, and
+     * none is made for you.
+     *
+     * @param  string  $method  In capital letters, such as `GET`.
+     * @param  string  $path  From `/v1/` on, with every part percent-encoded (`rawurlencode`) and without a query.
+     * @param  array<string, mixed>  $query  A list is sent as its name repeated, and null is not sent.
+     * @param  mixed  $json  The body: anything that can be written as JSON. Null sends no body, `[]` an empty list, and
+     *                       `new \stdClass()` an empty object.
+     *
+     * @throws BeepyException
+     */
+    public function request(string $method, string $path, array $query = [], mixed $json = null, ?string $idempotencyKey = null): RawResponse
+    {
+        $method = Check::method($method);
+
+        return $this->http->call(
+            $method,
+            Check::path($path),
+            $query,
+            $json === null ? null : Json::write($json),
+            $idempotencyKey === null ? null : Check::idempotencyKey($idempotencyKey),
+            onlyOnce: $idempotencyKey === null && $method !== 'GET' && $method !== 'DELETE',
+        )->raw();
     }
 
     /** @return array<string, string> */

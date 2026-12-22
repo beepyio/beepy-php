@@ -60,6 +60,8 @@ final readonly class Transport
         if ($body !== null) {
             $options[CURLOPT_POSTFIELDS] = $body;
             $headers[] = 'Content-Type: application/json';
+        } elseif ($method === 'HEAD') {
+            $options[CURLOPT_NOBODY] = true; // else curl waits for the body that the head speaks of
         } elseif ($method !== 'GET' && $method !== 'DELETE') {
             $options[CURLOPT_POSTFIELDS] = ''; // sends "Content-Length: 0", which some servers ask for
             $headers[] = 'Content-Type:';
