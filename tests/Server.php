@@ -22,15 +22,16 @@ final class Server
      * @param  string|list<string|int>  $answer  What every connection gets: text, and pauses in milliseconds.
      * @param  bool  $read  Whether the request is read before the answer.
      * @param  string|null  $certificate  A file with a certificate and its key, to speak TLS.
+     * @param  string|null  $first  What the first connection gets instead.
      */
-    public function __construct(string|array $answer, bool $read = true, ?string $certificate = null)
+    public function __construct(string|array $answer, bool $read = true, ?string $certificate = null, ?string $first = null)
     {
         $this->log = (string) tempnam(sys_get_temp_dir(), 'beepy');
         $steps = array_map(
             static fn(string|int $step): array => is_int($step) ? ['sleep_ms' => $step] : ['send' => base64_encode($step)],
             (array) $answer,
         );
-        $play = json_encode(['steps' => $steps, 'read' => $read, 'certificate' => $certificate, 'log' => $this->log], JSON_THROW_ON_ERROR);
+        $play = json_encode(['steps' => $steps, 'read' => $read, 'certificate' => $certificate, 'log' => $this->log, 'first' => $first === null ? null : base64_encode($first)], JSON_THROW_ON_ERROR);
         $process = proc_open([PHP_BINARY, __DIR__ . '/play.php', $play], [1 => ['pipe', 'w']], $pipes);
         if ($process === false) {
             throw new \RuntimeException('the server did not start');

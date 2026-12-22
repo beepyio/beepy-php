@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Beepy\Resource;
 
+use Beepy\Internal\Answer;
 use Beepy\Internal\Check;
 use Beepy\Internal\Http;
 use Beepy\Internal\Json;
@@ -32,26 +33,21 @@ final readonly class Asks
      */
     public function create(array $ask, ?string $idempotencyKey = null): Ask
     {
-        $answer = $this->http->call(
-            'POST',
-            '/v1/asks',
-            body: Json::write((object) $ask),
-            idempotencyKey: Check::idempotencyKey($idempotencyKey),
-        );
+        $answer = $this->send($ask, $idempotencyKey);
 
-        return $answer->read(Ask::class, $answer->isReplayed());
+        return $answer->read(Ask::class, $answer->isReplayed($idempotencyKey));
     }
 
     /** One ask, with its answer once there is one. */
     public function get(string $askId): Ask
     {
-        return $this->http->call('GET', self::path($askId))->read(Ask::class);
+        return $this->http->call('GET', self::path($askId))->ask($askId);
     }
 
     /** Cancels an ask that is still pending. One that is already answered is an error; its `$problem->ask` says how. */
     public function cancel(string $askId): Ask
     {
-        return $this->http->call('DELETE', self::path($askId))->read(Ask::class);
+        return $this->http->call('DELETE', self::path($askId))->ask($askId);
     }
 
     /**
@@ -85,13 +81,20 @@ final readonly class Asks
      *
      * With an idempotency key that was used before, this is the earlier ask, and its answer counts again.
      *
+     * When the wait fails with an error, the ask may still be open, and people can still answer it. To keep its ID for
+     * that case, call `create` and then `waitForAnswer`.
+     *
      * @param  array<string, mixed>  $ask  As for `create`.
      * @param  float  $timeout  The time limit of the wait, in seconds.
      */
     public function createAndWait(array $ask, ?string $idempotencyKey = null, float $timeout = 600.0): WaitResult
     {
         Check::seconds('timeout', $timeout);
-        $created = $this->create($ask, $idempotencyKey);
+        $answer = $this->send($ask, $idempotencyKey);
+        $created = $answer->read(Ask::class, $answer->isReplayed($idempotencyKey));
+        if ($created->id === '') {
+            throw $answer->unreadable(); // nobody could say which answer belongs to it
+        }
         if ($created->status !== 'pending') {
             return new WaitResult($created, $created->status, $created->replayed);
         }
@@ -99,12 +102,23 @@ final readonly class Asks
         return $this->untilAnswered($created->id, $timeout, $created->replayed);
     }
 
+    /** @param array<string, mixed> $ask */
+    private function send(array $ask, ?string $idempotencyKey): Answer
+    {
+        return $this->http->call(
+            'POST',
+            '/v1/asks',
+            body: Json::write((object) $ask),
+            idempotencyKey: Check::idempotencyKey($idempotencyKey),
+        );
+    }
+
     private function untilAnswered(string $askId, float $timeout, bool $replayed): WaitResult
     {
         $wait = new Wait(
             $this->http->clock,
             fn(float $limit): Ask => $this->waitOnce($askId, $limit),
-            fn(): Ask => $this->get($askId),
+            fn(float $limit): Ask => $this->readOnce($askId, $limit),
         );
 
         return $wait->untilAnswered($timeout, $replayed);
@@ -112,7 +126,14 @@ final readonly class Asks
 
     private function waitOnce(string $askId, float $timeout): Ask
     {
-        return $this->http->call('GET', self::path($askId) . '/wait', onlyOnce: true, timeout: $timeout)->waitedAsk();
+        return $this->http->call('GET', self::path($askId) . '/wait', onlyOnce: true, timeout: $timeout)->waitedAsk($askId);
+    }
+
+    private function readOnce(string $askId, float $timeout): Ask
+    {
+        $timeout = min($timeout, $this->http->timeout);
+
+        return $this->http->call('GET', self::path($askId), onlyOnce: true, timeout: $timeout)->ask($askId);
     }
 
     /** @return non-empty-string */

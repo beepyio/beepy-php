@@ -108,7 +108,7 @@ final class ReaderTest extends TestCase
 
     public function test_the_retry_after_header_stands_in_for_a_wait_the_ask_does_not_name(): void
     {
-        $read = static fn(string $header, string $body): ?int => (new Answer(200, [['Retry-After', $header]], $body))->waitedAsk()->retry_after_s;
+        $read = static fn(string $header, string $body): ?int => (new Answer(200, [['Retry-After', $header]], $body))->waitedAsk('')->retry_after_s;
         self::assertSame([3, 7, null, 3], [$read('3', '{}'), $read('3', '{"retry_after_s": 7}'), $read('0', '{}'), $read('3', '{"retry_after_s": null}')]);
     }
 }

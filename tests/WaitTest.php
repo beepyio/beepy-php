@@ -39,10 +39,14 @@ final class WaitTest extends TestCase
             $clock->time += min($limit, 20);
 
             return $limit > 30 ? $ask : throw new NetworkException('https://api.beepy.io', 'timeout');
-        }, static fn(): Ask => $ask);
+        }, function (float $limit) use (&$limits, $ask): Ask {
+            $limits[] = $limit;
+
+            return $ask;
+        });
 
         self::assertSame('open', $wait->untilAnswered(60, false)->end);
-        self::assertSame([35.0, 35.0, 16.0], $limits);
+        self::assertSame([35.0, 35.0, 16.0, 10.0], $limits); // the last one is the read when the time is up
         self::assertSame(160.0, $clock->time);
     }
 }

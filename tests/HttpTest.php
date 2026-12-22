@@ -163,6 +163,33 @@ final class HttpTest extends TestCase
         }
     }
 
+    /** @return iterable<array{string|list<string|int>, string}> */
+    public static function answersThatOnlyGoOn(): iterable
+    {
+        $switch = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: other\r\nConnection: Upgrade\r\n\r\n";
+        yield 'and then nothing' => [[$switch, 3000], 'timeout'];
+        yield 'and then the end' => [$switch, (string) curl_strerror(CURLE_GOT_NOTHING)];
+        yield 'and then a body' => [$switch . '{"id": "key"}', 'http_101'];
+        yield 'and then an answer' => [$switch . Server::answer('{"id": "key"}'), 'http_101'];
+        yield 'go on, and then nothing' => [["HTTP/1.1 100 Continue\r\n\r\n", 3000], 'timeout'];
+        yield 'an unknown one' => [["HTTP/1.1 199 Other\r\n\r\n", 3000], 'timeout'];
+    }
+
+    /** @param string|list<string|int> $answer */
+    #[DataProvider('answersThatOnlyGoOn')]
+    public function test_a_status_below_200_is_no_answer(string|array $answer, string $expected): void
+    {
+        $server = new Server($answer);
+        $began = microtime(true);
+        try {
+            (new Beepy(self::KEY, "http://{$server->host}", 0.3, 1))->key()->get();
+            self::fail('the call did not fail');
+        } catch (ApiException|NetworkException $error) {
+            self::assertSame($expected, $error instanceof ApiException ? $error->errorCode : $error->reason);
+        }
+        self::assertLessThan(1, microtime(true) - $began);
+    }
+
     /** @return iterable<array{string, int|null}> */
     public static function retryAfters(): iterable
     {

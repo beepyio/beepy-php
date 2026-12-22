@@ -25,6 +25,9 @@ final readonly class Key
     /** Revokes this key for good. Every later call with it fails. */
     public function revoke(): void
     {
-        $this->http->call('POST', '/v1/key/revoke', keyGoneIsDone: true);
+        $answer = $this->http->call('POST', '/v1/key/revoke', keyGoneIsDone: true);
+        if ($answer->status !== 401) { // that one means that an earlier try revoked it
+            $answer->mustBe(204);
+        }
     }
 }

@@ -57,7 +57,11 @@ final readonly class Run implements FromFields
     /** @internal */
     public function __construct(
         Fields $from,
-        /** True when the run was there already, or when this is the stored answer of an earlier call. */
+        /**
+         * True when `start` found the run running already, or when this is the stored answer of an earlier call with the
+         * same idempotency key of your own. With such a key, a call that needed a second try may read as true although
+         * it was the first call.
+         */
         public bool $replayed = false,
     ) {
         $this->id = $from->text('id');

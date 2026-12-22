@@ -18,7 +18,10 @@ final readonly class WaitResult
         public Ask $ask,
         /** `answered`, `expired`, `cancelled`, or `open` when the time ran out first. A status that is new is kept. */
         public string $end,
-        /** True when the ask was there already: it was created by an earlier call with the same idempotency key. */
+        /**
+         * True when an earlier call with the same idempotency key created the ask. Always false without a key of your
+         * own. With one, a call that needed a second try may read as true although it was the first call.
+         */
         public bool $replayed = false,
     ) {}
 }

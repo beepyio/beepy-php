@@ -38,10 +38,16 @@ final readonly class Answer
         return null;
     }
 
-    /** Whether this is the stored answer of an earlier call with the same idempotency key. */
-    public function isReplayed(): bool
+    /**
+     * Whether this is the stored answer of an earlier call with the same idempotency key.
+     *
+     * With a key the SDK made there was no earlier call: only an earlier try of this one.
+     *
+     * @param  string|null  $ownKey  The caller's key, if there is one.
+     */
+    public function isReplayed(?string $ownKey): bool
     {
-        return strtolower($this->header('Idempotent-Replayed') ?? '') === 'true';
+        return $ownKey !== null && strtolower($this->header('Idempotent-Replayed') ?? '') === 'true';
     }
 
     /** The `Retry-After` header when it is a whole number. */
@@ -66,17 +72,36 @@ final readonly class Answer
         return $this->object(static fn(Fields $from): FromFields => new $class($from, ...$ours));
     }
 
-    /** The ask a `2xx` answer to a wait call holds. When it has no `retry_after_s`, that is the `Retry-After` header. */
-    public function waitedAsk(): Ask
+    /** The ask a `2xx` answer holds. Another ask than the one asked for could pass for its approval, so it is refused. */
+    public function ask(string $askId): Ask
     {
-        return $this->object(function (Fields $from): Ask {
+        return $this->sameAsk($askId, $this->read(Ask::class));
+    }
+
+    /** The same for a wait call. When the ask has no `retry_after_s`, that is the `Retry-After` header. */
+    public function waitedAsk(string $askId): Ask
+    {
+        return $this->sameAsk($askId, $this->object(function (Fields $from): Ask {
             $seconds = $this->retryAfter();
             if ($seconds > 0) {
                 $from->fill('retry_after_s', $seconds);
             }
 
             return new Ask($from);
-        });
+        }));
+    }
+
+    private function sameAsk(string $askId, Ask $ask): Ask
+    {
+        return strcasecmp($ask->id, $askId) === 0 ? $ask : throw $this->unreadable();
+    }
+
+    /** For a call that returns nothing: any other `2xx`, such as the page of a proxy, does not say that it was done. */
+    public function mustBe(int $status): void
+    {
+        if ($this->status !== $status) {
+            throw $this->unreadable();
+        }
     }
 
     /**
@@ -92,9 +117,13 @@ final readonly class Answer
         return $this->object(static fn(Fields $from): Page => new Page($from, $item));
     }
 
+    /** The error for a `2xx` that is not what the call returns. No other try can mend it: the work may be done. */
+    public function unreadable(): ApiException
+    {
+        return new ApiException($this->status, "http_{$this->status}", null, $this->header('X-Request-Id'));
+    }
+
     /**
-     * No other try can mend an answer that cannot be read: the work may be done.
-     *
      * @template T of object
      *
      * @param  \Closure(Fields): T  $make
@@ -110,7 +139,7 @@ final readonly class Answer
         } catch (\JsonException|WrongType) {
             // It is not what the call returns.
         }
-        throw new ApiException($this->status, "http_{$this->status}", null, $this->header('X-Request-Id'));
+        throw $this->unreadable();
     }
 
     /** The error an answer stands for that is not `2xx`. */

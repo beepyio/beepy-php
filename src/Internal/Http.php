@@ -26,7 +26,7 @@ final class Http
     public function __construct(
         private readonly Transport $transport,
         private readonly string $userAgent,
-        private readonly float $timeout,
+        public readonly float $timeout,
         private readonly int $maxTries,
         private readonly ?\Closure $onRetry,
     ) {

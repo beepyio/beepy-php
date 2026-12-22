@@ -22,13 +22,16 @@ final readonly class Wait
     /** The time limit of one wait call. The API holds it for up to 20 seconds. */
     public const float CALL_S = 35.0;
 
+    /** The time limit of the read after the last wait call, so that a wait ends soon after its time is up. */
+    private const float LAST_READ_S = 10.0;
+
     private const int PAUSE_S = 1;
 
     private const int BUSY_PAUSE_S = 5;
 
     /**
      * @param  \Closure(float): Ask  $wait  One wait call with its time limit.
-     * @param  \Closure(): Ask  $get  Decides when the time is up.
+     * @param  \Closure(float): Ask  $get  One read with its time limit. It decides when the time is up.
      */
     public function __construct(private Clock $clock, private \Closure $wait, private \Closure $get) {}
 
@@ -50,7 +53,7 @@ final readonly class Wait
             }
             $this->clock->sleep(max(0.0, min((float) $pause, $deadline - $this->clock->now())));
         }
-        $ask = ($this->get)();
+        $ask = ($this->get)(self::LAST_READ_S);
 
         return new WaitResult($ask, $ask->status === 'pending' ? 'open' : $ask->status, $replayed);
     }

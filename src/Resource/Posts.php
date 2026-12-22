@@ -45,7 +45,7 @@ final readonly class Posts
             idempotencyKey: Check::idempotencyKey($idempotencyKey),
         );
 
-        return $answer->read(PostWriteResult::class, $answer->isReplayed());
+        return $answer->read(PostWriteResult::class, $answer->isReplayed($idempotencyKey));
     }
 
     /** One post. */
@@ -75,6 +75,6 @@ final readonly class Posts
     /** Takes a post back: it leaves every list. An ask on it that is still pending is cancelled. */
     public function retract(string $postId): void
     {
-        $this->http->call('DELETE', '/v1/posts/' . Check::segment('postId', $postId));
+        $this->http->call('DELETE', '/v1/posts/' . Check::segment('postId', $postId))->mustBe(204);
     }
 }

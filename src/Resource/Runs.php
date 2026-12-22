@@ -34,7 +34,7 @@ final readonly class Runs
      */
     public function heartbeat(string $run): void
     {
-        $this->http->call('PATCH', self::path($run), body: '{}');
+        $this->http->call('PATCH', self::path($run), body: '{}')->mustBe(202);
     }
 
     /** @return non-empty-string */
