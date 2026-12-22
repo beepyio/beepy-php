@@ -88,7 +88,7 @@ $result = $beepy->asks()->createAndWait([
 if ($result->approved()) { /* deploy */ }
 ```
 
-`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. An answer by a stand-in and the answer to a test key count too; `answered_as` and `source` in `$result->ask->answer` tell them apart.
+`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. Always ask it, never `if ($result)`: PHP takes every object as true, even after a Deny. An answer by a stand-in and the answer to a test key count too; `answered_as` and `source` in `$result->ask->answer` tell them apart.
 
 ## Report a run
 
