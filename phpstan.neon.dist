@@ -1,0 +1,9 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+        - kit
+    phpVersion:
+        min: 80300
+        max: 80699

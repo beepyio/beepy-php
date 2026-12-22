@@ -1,0 +1,43 @@
+{
+    "name": "beepyio/beepy",
+    "description": "The Beepy SDK for PHP: send posts and asks to the Beepy mobile app, and wait for the answer.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["beepy", "notifications", "push", "approval", "webhook", "sdk"],
+    "homepage": "https://beepy.io",
+    "support": {
+        "docs": "https://docs.beepy.io/sdks/php",
+        "issues": "https://github.com/beepyio/beepy-php/issues",
+        "source": "https://github.com/beepyio/beepy-php"
+    },
+    "require": {
+        "php": "^8.3",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.33",
+        "phpstan/phpstan": "^2.4",
+        "phpunit/phpunit": "^12.5 || ^13.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Beepy\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Beepy\\Kit\\": "kit/",
+            "Beepy\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "format": "pint",
+        "lint": "pint --test",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

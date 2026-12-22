@@ -1,0 +1,123 @@
+<?php
+
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Joystery Ltd
+
+declare(strict_types=1);
+
+namespace Beepy\Resource;
+
+use Beepy\Internal\Check;
+use Beepy\Internal\Http;
+use Beepy\Internal\Json;
+use Beepy\Internal\Wait;
+use Beepy\Model\Ask;
+use Beepy\WaitResult;
+
+/** Asks: questions that people answer in the Beepy app. */
+final readonly class Asks
+{
+    /** @internal */
+    public function __construct(private Http $http) {}
+
+    /**
+     * Sends an ask and returns at once, without waiting for the answer.
+     *
+     * The keys of `$ask` go to the API as you type them: `title` and `questions` are required; `text`, `channel_id`,
+     * `priority`, `kind`, `expires_in`, `ref`, `metadata`, `callback_endpoint_id`, `test_outcome`, `url`, `event`, `tags`,
+     * `tone`, `body`, `body_type` and `language` are optional.
+     *
+     * @param  array<string, mixed>  $ask
+     * @param  string|null  $idempotencyKey  The same key sends the same ask only once. Without one, every call sends.
+     */
+    public function create(array $ask, ?string $idempotencyKey = null): Ask
+    {
+        $answer = $this->http->call(
+            'POST',
+            '/v1/asks',
+            body: Json::write((object) $ask),
+            idempotencyKey: Check::idempotencyKey($idempotencyKey),
+        );
+
+        return $answer->read(Ask::class, $answer->isReplayed());
+    }
+
+    /** One ask, with its answer once there is one. */
+    public function get(string $askId): Ask
+    {
+        return $this->http->call('GET', self::path($askId))->read(Ask::class);
+    }
+
+    /** Cancels an ask that is still pending. One that is already answered is an error; its `$problem->ask` says how. */
+    public function cancel(string $askId): Ask
+    {
+        return $this->http->call('DELETE', self::path($askId))->read(Ask::class);
+    }
+
+    /**
+     * One wait call: returns as soon as the ask is no longer pending, and after about 20 seconds in any case.
+     *
+     * While the ask is pending, `$retry_after_s` says when to call again. `waitForAnswer` does all of this.
+     */
+    public function wait(string $askId): Ask
+    {
+        return $this->waitOnce($askId, Wait::CALL_S);
+    }
+
+    /**
+     * Waits until the ask is answered, expired or cancelled, or until the time is up.
+     *
+     * @param  Ask|string  $ask  The ask or its ID.
+     * @param  float  $timeout  The time limit of the whole wait, in seconds.
+     */
+    public function waitForAnswer(Ask|string $ask, float $timeout = 600.0): WaitResult
+    {
+        Check::seconds('timeout', $timeout);
+        if ($ask instanceof Ask && $ask->status !== 'pending') {
+            return new WaitResult($ask, $ask->status);
+        }
+
+        return $this->untilAnswered($ask instanceof Ask ? $ask->id : $ask, $timeout, false);
+    }
+
+    /**
+     * Sends an ask and waits for its answer: `create`, then `waitForAnswer`.
+     *
+     * With an idempotency key that was used before, this is the earlier ask, and its answer counts again.
+     *
+     * @param  array<string, mixed>  $ask  As for `create`.
+     * @param  float  $timeout  The time limit of the wait, in seconds.
+     */
+    public function createAndWait(array $ask, ?string $idempotencyKey = null, float $timeout = 600.0): WaitResult
+    {
+        Check::seconds('timeout', $timeout);
+        $created = $this->create($ask, $idempotencyKey);
+        if ($created->status !== 'pending') {
+            return new WaitResult($created, $created->status, $created->replayed);
+        }
+
+        return $this->untilAnswered($created->id, $timeout, $created->replayed);
+    }
+
+    private function untilAnswered(string $askId, float $timeout, bool $replayed): WaitResult
+    {
+        $wait = new Wait(
+            $this->http->clock,
+            fn(float $limit): Ask => $this->waitOnce($askId, $limit),
+            fn(): Ask => $this->get($askId),
+        );
+
+        return $wait->untilAnswered($timeout, $replayed);
+    }
+
+    private function waitOnce(string $askId, float $timeout): Ask
+    {
+        return $this->http->call('GET', self::path($askId) . '/wait', onlyOnce: true, timeout: $timeout)->waitedAsk();
+    }
+
+    /** @return non-empty-string */
+    private static function path(string $askId): string
+    {
+        return '/v1/asks/' . Check::segment('askId', $askId);
+    }
+}
