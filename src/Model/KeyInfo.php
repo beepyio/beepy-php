@@ -13,6 +13,7 @@ use Beepy\Internal\FromFields;
 /** What the API key of this client is and may do. */
 final readonly class KeyInfo implements FromFields
 {
+    /** Names the key. It is not the key itself. */
     public string $id;
 
     /** `api`, or `connect` for the server key of a Connect app. */
@@ -21,6 +22,7 @@ final readonly class KeyInfo implements FromFields
     /** `live`, or `test` for a key whose posts nobody gets. */
     public ?string $mode;
 
+    /** Its name. */
     public string $name;
 
     /** How the key starts. */
@@ -32,6 +34,7 @@ final readonly class KeyInfo implements FromFields
     /** @var list<string> What the key may do. */
     public array $scopes;
 
+    /** Null for the server key of a Connect app. */
     public ?KeyWorkspace $workspace;
 
     /** Only for the server key of a Connect app. */
@@ -40,7 +43,7 @@ final readonly class KeyInfo implements FromFields
     /** `all`, or `custom` for the channels in `$channels`. */
     public ?string $channel_access;
 
-    /** @var list<KeyChannel>|null */
+    /** @var list<KeyChannel>|null The listed channels when the access is `custom`, else null. */
     public ?array $channels;
 
     /** The channel that gets a post, an ask or a run without a `channel_id`. */
@@ -58,11 +61,13 @@ final readonly class KeyInfo implements FromFields
     /** Where the key was made. */
     public ?string $origin;
 
+    /** Null when it does not expire. */
     public ?string $expires_at;
 
+    /** How many calls it may make in a minute. */
     public ?int $rate_limit_per_minute;
 
-    /** @var list<UsageLine>|null */
+    /** @var list<UsageLine>|null Its limits, and how much of them is used. */
     public ?array $usage;
 
     /** @var array<string, mixed> Fields the API sent that this release does not know. */

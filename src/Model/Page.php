@@ -17,7 +17,7 @@ use Beepy\Internal\FromFields;
  */
 final readonly class Page
 {
-    /** @var list<T> */
+    /** @var list<T> The entries of this page. */
     public array $data;
 
     /** Null on the last page. */

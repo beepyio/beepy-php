@@ -19,6 +19,7 @@ final readonly class Problem implements FromFields
     /** A short text for developers. */
     public string $title;
 
+    /** The HTTP status. */
     public int $status;
 
     /** More about this one error. */
@@ -36,8 +37,10 @@ final readonly class Problem implements FromFields
     /** With `limit_exceeded` and `plan_required`: which limit it is. */
     public ?string $limit_key;
 
+    /** How much the limit allows. */
     public ?int $limit;
 
+    /** How much of it is used. */
     public ?int $used;
 
     /** When the limit starts again. */

@@ -13,8 +13,10 @@ use Beepy\Internal\FromFields;
 /** A tag the API left out, and why. */
 final readonly class IgnoredTag implements FromFields
 {
+    /** As it was sent. Null when it was no text. */
     public ?string $tag;
 
+    /** Such as `invalid` or `too_many`. */
     public string $reason;
 
     /** @internal */

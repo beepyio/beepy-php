@@ -13,6 +13,7 @@ use Beepy\Internal\FromFields;
 /** The post a call created or updated. */
 final readonly class PostWriteResult implements FromFields
 {
+    /** Names the post. */
     public string $id;
 
     /** Null for the server key of a Connect app. */
@@ -27,10 +28,13 @@ final readonly class PostWriteResult implements FromFields
     /** True when a test key sent it: nobody got it. */
     public ?bool $dry_run;
 
+    /** Who sent it. */
     public Sender $sender;
 
+    /** The first line. */
     public string $title;
 
+    /** The text under the title. */
     public ?string $text;
 
     /** How loud it is: `low`, `normal` or `urgent`. */
@@ -45,7 +49,7 @@ final readonly class PostWriteResult implements FromFields
     /** A label of your own, such as `deploy.finished`. */
     public ?string $event;
 
-    /** @var list<string> */
+    /** @var list<string> Short labels to filter by. */
     public array $tags;
 
     /** What it means: `neutral`, `info`, `success`, `warning` or `error`. It never changes the delivery. */
@@ -57,13 +61,16 @@ final readonly class PostWriteResult implements FromFields
     /** Grows with every update. */
     public int $revision;
 
+    /** What the body is, without its content. Null when there is none. */
     public ?BodySummary $body_summary;
 
     /** `open` or `resolved`. */
     public string $status;
 
+    /** When it was resolved. */
     public ?string $resolved_at;
 
+    /** Who resolved it: a key, a person, or the system. */
     public ?Sender $resolved_by;
 
     /** The ask this post shows, if any. */
@@ -75,8 +82,10 @@ final readonly class PostWriteResult implements FromFields
     /** Until when the push may still be delivered. */
     public string $expires_at;
 
+    /** When it was sent. */
     public string $created_at;
 
+    /** When it last changed. */
     public string $updated_at;
 
     /** `created`, `updated`, `unchanged` or `duplicate`. */

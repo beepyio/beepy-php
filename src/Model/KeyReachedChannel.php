@@ -13,8 +13,10 @@ use Beepy\Internal\FromFields;
 /** A channel a key can send to now. */
 final readonly class KeyReachedChannel implements FromFields
 {
+    /** Names the channel. */
     public string $id;
 
+    /** Its name. */
     public string $name;
 
     /** Who gets its posts: `only_me`, `team`, or `custom` for chosen people. */

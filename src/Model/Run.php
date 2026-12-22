@@ -13,11 +13,13 @@ use Beepy\Internal\FromFields;
 /** A run: a job that reports its progress. */
 final readonly class Run implements FromFields
 {
+    /** Names the run. */
     public string $id;
 
     /** The post that shows this run. */
     public string $post_id;
 
+    /** The channel it is shown in. */
     public string $channel_id;
 
     /** Your own ID of the run. */
@@ -26,6 +28,7 @@ final readonly class Run implements FromFields
     /** True when a test key started it: nobody got it. */
     public ?bool $dry_run;
 
+    /** The first line. */
     public string $title;
 
     /** `running`, `succeeded`, `failed`, `cancelled` or `stale`. */
@@ -34,21 +37,28 @@ final readonly class Run implements FromFields
     /** Grows with every update. */
     public int $seq;
 
+    /** The step it is at. */
     public ?int $step_index;
 
+    /** How many steps there are. */
     public ?int $step_count;
 
+    /** What the step is called. */
     public ?string $step_label;
 
     /** From 0 to 100. */
     public ?int $progress;
 
+    /** The text it ended with. */
     public ?string $result_text;
 
+    /** When it started. */
     public string $started_at;
 
+    /** When it last reported. */
     public ?string $last_update_at;
 
+    /** When it ended. */
     public ?string $ended_at;
 
     /** @var array<string, mixed> Fields the API sent that this release does not know. */

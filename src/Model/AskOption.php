@@ -19,8 +19,10 @@ final readonly class AskOption implements FromFields
     /** What people see. */
     public string $label;
 
+    /** A line that explains it. */
     public ?string $description;
 
+    /** True for the option the sender suggests. */
     public ?bool $recommended;
 
     /** @internal */

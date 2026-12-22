@@ -13,6 +13,7 @@ use Beepy\Internal\FromFields;
 /** An ask and, once somebody answered, its answer. */
 final readonly class Ask implements FromFields
 {
+    /** Names the ask. */
     public string $id;
 
     /** The post that shows this ask. */
@@ -30,11 +31,13 @@ final readonly class Ask implements FromFields
     /** What it is about, such as `deploy`. */
     public string $kind;
 
+    /** The first line. */
     public string $title;
 
+    /** The text under the title. */
     public ?string $text;
 
-    /** @var list<AskQuestion> */
+    /** @var list<AskQuestion> One to four questions, answered together. */
     public array $questions;
 
     /** Your own ID, as you sent it. */
@@ -43,7 +46,7 @@ final readonly class Ask implements FromFields
     /** @var array<string, mixed>|null Your own data, as you sent it. */
     public ?array $metadata;
 
-    /** @var list<string> */
+    /** @var list<string> Short labels to filter by. */
     public array $tags;
 
     /** What it means: `neutral`, `info`, `success`, `warning` or `error`. */
@@ -58,17 +61,22 @@ final readonly class Ask implements FromFields
     /** `pending`, `answered`, `expired` or `cancelled`. */
     public string $status;
 
+    /** Until when it can be answered. */
     public string $expires_at;
 
+    /** Null until somebody answers. */
     public ?AskAnswer $answer;
 
+    /** When it was canceled. */
     public ?string $cancelled_at;
 
     /** `sender`, `member`, or `post_deleted`. */
     public ?string $cancelled_by;
 
+    /** How far its escalation has gone. */
     public ?AskEscalation $escalation;
 
+    /** When it was sent. */
     public string $created_at;
 
     /** While it is pending: the seconds before the next wait call. */

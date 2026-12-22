@@ -13,8 +13,10 @@ use Beepy\Internal\FromFields;
 /** The person who made a key. */
 final readonly class KeyMaker implements FromFields
 {
+    /** Names the person. */
     public string $id;
 
+    /** Null when the account is deleted. */
     public ?string $name;
 
     /** Only for a key that `beepy login` made. */

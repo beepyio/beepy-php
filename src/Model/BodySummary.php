@@ -28,6 +28,7 @@ final readonly class BodySummary implements FromFields
     /** The size of the body. */
     public int $bytes;
 
+    /** True when the body is not what its type says. */
     public ?bool $invalid;
 
     /** For `code`: its language. */

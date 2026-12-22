@@ -19,7 +19,7 @@ final readonly class AskQuestion implements FromFields
     /** With one question, the title of the ask may be the question. */
     public ?string $text;
 
-    /** @var list<AskOption>|null */
+    /** @var list<AskOption>|null Two to four, or none when only a text may be the answer. */
     public ?array $options;
 
     /** True when several options may be chosen. */

@@ -16,8 +16,10 @@ final readonly class FieldError implements FromFields
     /** The name of the field, as the API writes it. */
     public string $field;
 
+    /** What is wrong, such as `required` or `too_long`. */
     public string $code;
 
+    /** A text for developers. */
     public string $message;
 
     /** @internal */

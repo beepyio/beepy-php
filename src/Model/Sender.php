@@ -16,6 +16,7 @@ final readonly class Sender implements FromFields
     /** What kind of sender it is, such as `api_key`. */
     public string $type;
 
+    /** Names the sender. */
     public ?string $id;
 
     /** As it was when the post was sent. */

@@ -13,8 +13,10 @@ use Beepy\Internal\FromFields;
 /** Why a channel is paused, and until when. */
 final readonly class Pause implements FromFields
 {
+    /** Since when. */
     public string $at;
 
+    /** Such as `owner` or `flood`. */
     public string $reason;
 
     /** Null when nobody said until when. */

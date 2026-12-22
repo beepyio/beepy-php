@@ -16,8 +16,10 @@ final readonly class AskEscalation implements FromFields
     /** `none`, `channel` when the channel was rung again, or `stand_in` when its stand-in got the ask. */
     public string $step;
 
+    /** When the channel was rung again. */
     public ?string $escalated_at;
 
+    /** When the stand-in got the ask. */
     public ?string $stand_in_notified_at;
 
     /** Why no stand-in got the ask. */

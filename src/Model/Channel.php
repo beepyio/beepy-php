@@ -13,6 +13,7 @@ use Beepy\Internal\FromFields;
 /** A channel. */
 final readonly class Channel implements FromFields
 {
+    /** Names the channel in every call. */
     public string $id;
 
     /** The channel code: a number for people, for example in a support request. It grants nothing. */
@@ -24,13 +25,16 @@ final readonly class Channel implements FromFields
     /** Who gets its posts: `only_me`, `team`, or `custom` for chosen people. */
     public string $recipients;
 
+    /** Its name. */
     public string $name;
 
+    /** What it is for. */
     public ?string $description;
 
     /** Null when it is not paused. */
     public ?Pause $paused;
 
+    /** When it was made. */
     public string $created_at;
 
     /** @var array<string, mixed> Fields the API sent that this release does not know. */

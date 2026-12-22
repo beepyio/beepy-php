@@ -13,11 +13,13 @@ use Beepy\Internal\FromFields;
 /** A link of a post. */
 final readonly class PostLink implements FromFields
 {
+    /** Where it leads. */
     public string $url;
 
     /** The host name in `$url`. */
     public string $host;
 
+    /** The text to show. */
     public ?string $label;
 
     /** `link` or `attachment`. */

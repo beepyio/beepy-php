@@ -13,10 +13,13 @@ use Beepy\Internal\FromFields;
 /** The app of a key. */
 final readonly class KeyApp implements FromFields
 {
+    /** Names the app. */
     public string $id;
 
+    /** Its name. */
     public string $name;
 
+    /** Such as `live` or `suspended`. */
     public string $status;
 
     /** `live` or `test`. */

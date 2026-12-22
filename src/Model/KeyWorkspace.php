@@ -13,10 +13,13 @@ use Beepy\Internal\FromFields;
 /** The workspace of a key. */
 final readonly class KeyWorkspace implements FromFields
 {
+    /** Names the workspace. */
     public string $id;
 
+    /** Its name. */
     public string $name;
 
+    /** Its plan. */
     public ?string $plan_key;
 
     /** @internal */

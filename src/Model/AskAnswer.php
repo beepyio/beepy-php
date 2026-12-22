@@ -19,6 +19,7 @@ final readonly class AskAnswer implements FromFields
     /** Null for the server key of a Connect app. */
     public ?PersonName $answered_by;
 
+    /** When it was given. */
     public string $answered_at;
 
     /** `recipient`, or `stand_in` when the stand-in of the channel answered. */

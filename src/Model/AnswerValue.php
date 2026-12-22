@@ -13,9 +13,10 @@ use Beepy\Internal\FromFields;
 /** The answer to one question: the keys of the chosen options, or a text. */
 final readonly class AnswerValue implements FromFields
 {
-    /** @var list<string>|null */
+    /** @var list<string>|null The keys of the chosen options. */
     public ?array $options;
 
+    /** Null when no text was given. */
     public ?string $text;
 
     /** @internal */

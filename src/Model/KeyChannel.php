@@ -13,8 +13,10 @@ use Beepy\Internal\FromFields;
 /** A channel on the list of a key. */
 final readonly class KeyChannel implements FromFields
 {
+    /** Names the channel. */
     public string $id;
 
+    /** Its name. */
     public string $name;
 
     /** @internal */

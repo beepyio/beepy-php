@@ -19,8 +19,10 @@ final readonly class UsageLine implements FromFields
     /** Null when there is no limit. */
     public ?int $limit;
 
+    /** How much is used. */
     public int $used;
 
+    /** When it starts again at 0. */
     public ?string $resets_at;
 
     /** @internal */

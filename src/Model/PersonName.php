@@ -13,10 +13,13 @@ use Beepy\Internal\FromFields;
 /** The name of a person. */
 final readonly class PersonName implements FromFields
 {
+    /** Names the person. */
     public ?string $user_id;
 
+    /** The first name. */
     public string $first_name;
 
+    /** The last name. */
     public string $last_name;
 
     /** @internal */
