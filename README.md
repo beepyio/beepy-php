@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/beepy-php-lockup-color-on-dark.svg">
-    <img alt="beepy. and the PHP logo" src=".github/assets/beepy-php-lockup-color-on-light.svg" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/beepyio/beepy-php/main/.github/assets/beepy-php-banner-dark.svg">
+    <img alt="beepy. and the PHP logo, then the command composer require beepyio/beepy" src="https://raw.githubusercontent.com/beepyio/beepy-php/main/.github/assets/beepy-php-banner-light.svg" width="560">
   </picture>
 </p>
 
@@ -10,12 +10,128 @@
   Send posts and asks to yourself and your team in the Beepy mobile app.
 </p>
 
+<!-- NOT RELEASED YET. At 0.1.0: delete from this line to the line "AT 0.1.0:", both included, and the closing mark after the links. -->
+<p align="center">
+  <a href="https://github.com/beepyio/beepy-php/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-545B65?style=flat-square&labelColor=13253D"></a>
+</p>
+
+<p align="center">
+  <a href="https://docs.beepy.io/api">API reference</a> ·
+  <a href="https://app.beepy.io">Web dashboard</a> ·
+  <a href="https://beepy.io/support">Support</a>
+</p>
+
 > **Not released yet.** The Beepy SDK for PHP is in development and there is no package to install. Until then, use the
 > [Beepy API](https://docs.beepy.io/api) directly.
 
-## Docs and help
+<!-- AT 0.1.0:
+<p align="center">
+  <a href="https://packagist.org/packages/beepyio/beepy"><img alt="packagist version" src="https://img.shields.io/packagist/v/beepyio/beepy?label=packagist&color=264D83&style=flat-square&labelColor=13253D"></a>
+  <a href="https://github.com/beepyio/beepy-php/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/beepyio/beepy-php/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/beepyio/beepy-php/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-545B65?style=flat-square&labelColor=13253D"></a>
+</p>
 
-- **Docs:** [API reference](https://docs.beepy.io/api)
-- **Help:** [Beepy support](https://beepy.io/support) for your account or delivery.
-- **Security:** report problems privately, as [`SECURITY.md`](SECURITY.md) describes.
-- **License:** [MIT](LICENSE). PHP logo by Colin Viebrock, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Not affiliated with Beepy.
+<p align="center">
+  <a href="https://docs.beepy.io/sdks/php">Docs</a> ·
+  <a href="https://docs.beepy.io/api">API reference</a> ·
+  <a href="https://app.beepy.io">Web dashboard</a> ·
+  <a href="https://beepy.io/support">Support</a>
+</p>
+-->
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/beepyio/beepy-php/main/.github/assets/beepy-sdk-ask-story-dark.png">
+    <img alt="An ask in Beepy: Ship v2.4.1 to production? Approve: approved by Dana Whitfield after 42s, the deploy runs. Deny: denied by Dana Whitfield after 1m 5s, nothing is deployed." src="https://raw.githubusercontent.com/beepyio/beepy-php/main/.github/assets/beepy-sdk-ask-story-light.png" width="584">
+  </picture>
+</p>
+
+## Install
+
+```sh
+composer require beepyio/beepy
+```
+
+You need PHP 8.3 or newer and the **Beepy mobile app** on your phone. In a Laravel app, use [`beepyio/beepy-laravel`](https://github.com/beepyio/beepy-laravel).
+
+## API key
+
+Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Keep it in the environment variable `BEEPY_API_KEY`, never in code.
+
+```php
+use Beepy\Beepy;
+use Beepy\Webhook;
+
+$beepy = Beepy::fromEnv();
+```
+
+## First post
+
+```php
+$post = $beepy->posts()->create(['title' => 'Deploy finished', 'text' => 'api v2.4.1 is live']);
+```
+
+It reaches your Beepy workspace, not your own app's users. A key for several channels also needs the channel's ID. Array keys go to the API as you type them, so check their spelling.
+
+## Ask and wait for the answer
+
+```php
+$result = $beepy->asks()->createAndWait([
+    'title' => 'Ship v2.4.1 to production?',
+    'kind' => 'deploy',
+    'expires_in' => 600,
+    'questions' => [['key' => 'confirm', 'options' => [
+        ['key' => 'approve', 'label' => 'Approve', 'recommended' => true],
+        ['key' => 'deny', 'label' => 'Deny'],
+    ]]],
+], timeout: 600);
+if ($result->approved()) { /* deploy */ }
+```
+
+`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false.
+
+## Report a run
+
+Report a job's progress, from start to end.
+
+```php
+$run = $beepy->runs()->start(['run_key' => 'backup:2026-12-22', 'title' => 'Nightly backup', 'step_count' => 3]);
+$beepy->runs()->update($run->id, ['step_index' => 2, 'step_label' => 'Upload']);
+$beepy->runs()->end($run->id, ['result' => 'succeeded']);
+```
+
+## Check a webhook signature
+
+Beepy signs every webhook event. Check the raw body before you parse it.
+
+```php
+$event = (new Webhook(getenv('BEEPY_WEBHOOK_SECRET')))->verify($rawBody, getallheaders());  // throws WebhookException
+```
+
+## Errors and retries
+
+Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once.
+
+```php
+use Beepy\Exception\ApiException;
+
+try {
+    $beepy->posts()->create(['title' => 'Deploy finished']);
+} catch (ApiException $error) {
+    if ($error->errorCode === 'validation_failed') {
+        print_r($error->problem->errors);
+    } else {
+        throw $error;
+    }
+}
+```
+
+## Versions and support
+
+PHP 8.3, 8.4, 8.5 and 8.6. An old version is dropped only in a minor release. While the version starts with 0, a minor release may also change a name; the changelog says when.
+
+- **Docs:** [PHP](https://docs.beepy.io/sdks/php) · [API reference](https://docs.beepy.io/api) · [Webhooks](https://docs.beepy.io/api/webhooks)
+- **Help:** [Beepy support](https://beepy.io/support) for your account or delivery; [issues](https://github.com/beepyio/beepy-php/issues) for a bug in this SDK.
+- **Security:** report problems privately, as [`SECURITY.md`](https://github.com/beepyio/beepy-php/blob/main/SECURITY.md) describes.
+- **Privacy and terms:** [Privacy Policy](https://beepy.io/privacy) · [Terms of Service](https://beepy.io/terms)
+- **License:** [MIT](https://github.com/beepyio/beepy-php/blob/main/LICENSE). The Beepy name and logos are trademarks of Joystery Ltd and are not covered by it. PHP logo by Colin Viebrock, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Not affiliated with Beepy.
