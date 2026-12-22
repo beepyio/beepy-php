@@ -53,7 +53,8 @@ final class ReadmeTest extends TestCase
     private static function program(string $part, string $before = '', string $after = ''): string
     {
         $file = self::$folder . '/' . bin2hex(random_bytes(6)) . '.php';
-        file_put_contents($file, "<?php\n\ndeclare(strict_types=1);\n\n" . self::blocks()['API key'] . $before . self::blocks()[$part] . $after);
+        $loader = var_export(__DIR__ . '/../vendor/autoload.php', true);
+        file_put_contents($file, "<?php\n\ndeclare(strict_types=1);\n\nrequire {$loader};\n\n" . self::blocks()['API key'] . $before . self::blocks()[$part] . $after);
 
         return $file;
     }
@@ -116,7 +117,7 @@ final class ReadmeTest extends TestCase
     /** @return list<string> */
     private static function php(string ...$arguments): array
     {
-        return [PHP_BINARY, '-d', 'display_errors=1', '-d', 'html_errors=0', '-d', 'auto_prepend_file=' . __DIR__ . '/../vendor/autoload.php', ...array_values($arguments)];
+        return [PHP_BINARY, '-d', 'display_errors=1', '-d', 'html_errors=0', ...array_values($arguments)];
     }
 
     /** @return array<string, string> */
