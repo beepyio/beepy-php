@@ -35,7 +35,8 @@
         "format": "pint",
         "lint": "pint --test",
         "analyse": "phpstan analyse --memory-limit=1G",
-        "test": "phpunit"
+        "test": "phpunit",
+        "api": "@php scripts/api.php"
     },
     "config": {
         "sort-packages": true
