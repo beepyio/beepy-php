@@ -56,7 +56,7 @@ You need PHP 8.3 or newer and the **Beepy mobile app** on your phone. In a Larav
 
 ## API key
 
-Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Keep it in the environment variable `BEEPY_API_KEY`, never in code.
+Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Keep it in the environment variable `BEEPY_API_KEY`, never in code. To wait for an answer, it needs the permission `own:read` besides `asks:write`.
 
 ```php
 use Beepy\Beepy;
@@ -88,11 +88,11 @@ $result = $beepy->asks()->createAndWait([
 if ($result->approved()) { /* deploy */ }
 ```
 
-`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false.
+`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. An answer by a stand-in and the answer to a test key count too; `answered_as` and `source` in `$result->ask->answer` tell them apart.
 
 ## Report a run
 
-Report a job's progress, from start to end.
+Report a job's progress, from start to end. With a key for several channels, go on with `$run->id`: the `run_key` works only with a key for one channel.
 
 ```php
 $run = $beepy->runs()->start(['run_key' => 'backup:2026-12-22', 'title' => 'Nightly backup', 'step_count' => 3]);
@@ -102,7 +102,7 @@ $beepy->runs()->end($run->id, ['result' => 'succeeded']);
 
 ## Check a webhook signature
 
-Beepy signs every webhook event. Check the raw body before you parse it.
+Beepy signs every webhook event. Check the raw body before you parse it. An event can arrive more than once: skip a `webhook-id` you have already handled.
 
 ```php
 $event = (new Webhook(getenv('BEEPY_WEBHOOK_SECRET')))->verify($rawBody, getallheaders());  // throws WebhookException
@@ -110,7 +110,7 @@ $event = (new Webhook(getenv('BEEPY_WEBHOOK_SECRET')))->verify($rawBody, getallh
 
 ## Errors and retries
 
-Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once.
+Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once. When no answer comes, as after a time-out, the error is a `NetworkException`.
 
 ```php
 use Beepy\Exception\ApiException;
@@ -119,7 +119,7 @@ try {
     $beepy->posts()->create(['title' => 'Deploy finished']);
 } catch (ApiException $error) {
     if ($error->errorCode === 'validation_failed') {
-        print_r($error->problem->errors);
+        print_r($error->problem?->errors);
     } else {
         throw $error;
     }

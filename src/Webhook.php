@@ -55,8 +55,8 @@ final class Webhook
      *
      * @param  string  $payload  The raw body as it was received, such as `file_get_contents('php://input')`. JSON that was
      *                           parsed and written again does not match.
-     * @param  array<string, string|list<string|null>|null>  $headers  Those of the request, with their names in any case.
-     *                                                                 Of a header that came twice the first counts.
+     * @param  array<array-key, mixed>  $headers  Those of the request, such as `getallheaders()`, with their names in any
+     *                                            case. A value may be a list; of a header that came twice the first counts.
      *
      * @throws WebhookException
      */
@@ -105,13 +105,15 @@ final class Webhook
     /**
      * The first header of that name, or an empty text.
      *
-     * @param  array<array-key, string|list<string|null>|null>  $headers
+     * @param  array<array-key, mixed>  $headers
      */
     private static function header(array $headers, string $name): string
     {
         foreach ($headers as $found => $value) {
             if (strcasecmp((string) $found, $name) === 0) {
-                return (is_array($value) ? $value[0] ?? null : $value) ?? '';
+                $value = is_array($value) ? $value[0] ?? null : $value;
+
+                return is_string($value) ? $value : '';
             }
         }
 

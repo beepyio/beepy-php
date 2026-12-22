@@ -41,7 +41,7 @@ final class WebhookTest extends TestCase
         return (new Webhook(self::secret()))->verify($body, self::headers($body));
     }
 
-    /** @param array<string, string|list<string|null>|null> $headers */
+    /** @param array<array-key, mixed> $headers */
     private static function reasonOf(string $body, array $headers): string
     {
         try {
@@ -108,7 +108,7 @@ final class WebhookTest extends TestCase
         self::assertSame('none', self::reasonOf(self::BODY, [...$good, 'webhook-signature' => 'v1,b3RoZXI=']));
         self::assertSame('no_matching_signature', self::reasonOf(self::BODY, ['webhook-signature' => 'v1,b3RoZXI=', ...$good]));
         self::assertSame('no_matching_signature', self::reasonOf(self::BODY, [...$good, 'Webhook-Signature' => ['v1,b3RoZXI=', $good['Webhook-Signature']]]));
-        foreach ([null, [], [null], ''] as $nothing) {
+        foreach ([null, [], [null], '', 7, new \stdClass(), [['msg_example']]] as $nothing) {
             self::assertSame('missing_header', self::reasonOf(self::BODY, [...$good, 'Webhook-Id' => $nothing]));
         }
     }
