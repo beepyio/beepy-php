@@ -106,6 +106,18 @@ final class CallTest extends TestCase
         self::assertStringStartsWith('GET /v1/asks/' . self::ID . '/wait ', $server->requests()[1]);
     }
 
+    public function test_the_read_when_the_time_is_up_takes_only_the_ask_of_the_wait(): void
+    {
+        $server = new Server(Server::answer('{"id": "other", ' . self::APPROVED . '}'), first: Server::answer('', '503 No'));
+        try {
+            self::client($server)->asks()->waitForAnswer(self::ID, timeout: 0.2);
+            self::fail('another ask was taken');
+        } catch (ApiException $error) {
+            self::assertSame('http_200', $error->errorCode);
+        }
+        self::assertStringStartsWith('GET /v1/asks/' . self::ID . ' ', $server->requests()[1]);
+    }
+
     public function test_an_ask_that_was_created_without_an_id_is_not_waited_for(): void
     {
         foreach (['"status": "pending"', self::APPROVED] as $fields) {
