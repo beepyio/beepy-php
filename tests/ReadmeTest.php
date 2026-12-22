@@ -101,7 +101,7 @@ final class ReadmeTest extends TestCase
         $url = json_decode((string) fgets($pipes[1]), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsString($url);
 
-        $process = proc_open(self::php($program), [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $output, null, self::environment($url));
+        $process = proc_open(self::php($program), [1 => ['pipe', 'w'], 2 => ['null']], $output, null, self::environment($url));
         self::assertIsResource($process);
         $printed = (string) stream_get_contents($output[1]);
         $exit = proc_close($process);
@@ -215,7 +215,7 @@ final class ReadmeTest extends TestCase
         $host = (string) stream_socket_get_name($listener, false);
         fclose($listener);
         $program = self::program('Check a webhook signature', self::RAW_BODY, 'echo $event->id, " ", $event->type, " ", $event->ask?->status;');
-        $server = proc_open(self::php('-S', $host, $program), [2 => ['file', '/dev/null', 'w']], $pipes, null, self::environment('http://127.0.0.1:1'));
+        $server = proc_open(self::php('-S', $host, $program), [2 => ['null']], $pipes, null, self::environment('http://127.0.0.1:1'));
         self::assertIsResource($server);
         try {
             for ($try = 0; $try < 100 && ! ($connection = @stream_socket_client("tcp://{$host}")); $try++) {
@@ -249,7 +249,7 @@ final class ReadmeTest extends TestCase
             }
         }
         $command = [PHP_BINARY, __DIR__ . '/../vendor/bin/phpstan', 'analyse', '--no-progress', '--error-format=raw', '--memory-limit=1G', '--configuration', __DIR__ . '/../phpstan.neon.dist', ...$files];
-        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['null']], $pipes);
         self::assertIsResource($process);
         $printed = (string) stream_get_contents($pipes[1]);
         self::assertSame(0, proc_close($process), $printed);

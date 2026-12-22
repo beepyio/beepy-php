@@ -26,7 +26,7 @@ final class TlsTest extends TestCase
         self::$certificate = (string) tempnam(sys_get_temp_dir(), 'beepy');
         $command = ['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
             '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', self::$certificate . '.key', '-out', self::$certificate];
-        $openssl = proc_open($command, [2 => ['file', '/dev/null', 'w']], $_);
+        $openssl = proc_open($command, [2 => ['null']], $_);
         if ($openssl === false || proc_close($openssl) !== 0) {
             self::markTestSkipped('needs the openssl command');
         }
