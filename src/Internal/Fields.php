@@ -53,6 +53,9 @@ final class Fields
     public function numberOrNull(string $name): ?int
     {
         $value = $this->take($name);
+        if (is_float($value) && floor($value) === $value && abs($value) < 2 ** 63) {
+            $value = (int) $value; // JSON has one kind of number: 3.0 is 3
+        }
 
         return is_int($value) ? $value : $this->nothing($value);
     }

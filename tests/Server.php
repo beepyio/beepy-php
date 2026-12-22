@@ -19,7 +19,8 @@ final class Server
     private $process;
 
     /**
-     * @param  string|list<string|int>  $answer  What every connection gets: text, and pauses in milliseconds.
+     * @param  string|list<string|int|array{spaces: int}>  $answer  What every connection gets: text, pauses in
+     *                                                              milliseconds, and any number of spaces.
      * @param  bool  $read  Whether the request is read before the answer.
      * @param  string|null  $certificate  A file with a certificate and its key, to speak TLS.
      * @param  string|null  $first  What the first connection gets instead.
@@ -28,7 +29,11 @@ final class Server
     {
         $this->log = (string) tempnam(sys_get_temp_dir(), 'beepy');
         $steps = array_map(
-            static fn(string|int $step): array => is_int($step) ? ['sleep_ms' => $step] : ['send' => base64_encode($step)],
+            static fn(string|int|array $step): array => match (true) {
+                is_int($step) => ['sleep_ms' => $step],
+                is_string($step) => ['send' => base64_encode($step)],
+                default => $step,
+            },
             (array) $answer,
         );
         $play = json_encode(['steps' => $steps, 'read' => $read, 'certificate' => $certificate, 'log' => $this->log, 'first' => $first === null ? null : base64_encode($first)], JSON_THROW_ON_ERROR);

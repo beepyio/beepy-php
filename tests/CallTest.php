@@ -118,17 +118,19 @@ final class CallTest extends TestCase
         self::assertStringStartsWith('GET /v1/asks/' . self::ID . ' ', $server->requests()[1]);
     }
 
-    public function test_an_ask_that_was_created_without_an_id_is_not_waited_for(): void
+    public function test_an_ask_that_was_created_without_an_id_is_an_error(): void
     {
-        foreach (['"status": "pending"', self::APPROVED] as $fields) {
-            $server = new Server(Server::answer("{{$fields}}", '201 Created'));
-            try {
-                self::client($server)->asks()->createAndWait(['title' => 'Ship?']);
-                self::fail('it was taken');
-            } catch (ApiException $error) {
-                self::assertSame('http_201', $error->errorCode);
+        foreach (['"status": "pending"', '"id": null, "status": "pending"', '"id": "", ' . self::APPROVED, self::APPROVED] as $fields) {
+            foreach (['create', 'createAndWait'] as $method) {
+                $server = new Server(Server::answer("{{$fields}}", '201 Created'));
+                try {
+                    self::client($server)->asks()->{$method}(['title' => 'Ship?']);
+                    self::fail('it was taken');
+                } catch (ApiException $error) {
+                    self::assertSame('http_201', $error->errorCode);
+                }
+                self::assertCount(1, $server->requests());
             }
-            self::assertCount(1, $server->requests());
         }
     }
 

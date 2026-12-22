@@ -155,6 +155,13 @@ final class ClientTest extends TestCase
         $calls = [
             fn() => new Beepy(self::KEY, baseUrl: 'nowhere'),
             fn() => new Beepy(self::KEY, userAgent: "a\nb"),
+            fn() => new Beepy(self::KEY, timeout: 0),
+            fn() => new Beepy(self::KEY . "\0"),
+            function (): void {
+                putenv('BEEPY_API_KEY=' . self::KEY);
+                putenv('BEEPY_API_URL=nowhere');
+                Beepy::fromEnv();
+            },
             fn() => (new Beepy(self::KEY))->posts()->get(''),
             fn() => (new Beepy(self::KEY, 'http://127.0.0.1:1', maxTries: 1))->posts()->create(['title' => 'Deploy finished']),
         ];
@@ -167,6 +174,6 @@ final class ClientTest extends TestCase
                 self::assertStringNotContainsString(self::KEY, $error . Printed::error($error));
             }
         }
-        self::assertSame([ConfigException::class, ConfigException::class, ConfigException::class, NetworkException::class], $heard);
+        self::assertSame([...array_fill(0, 6, ConfigException::class), NetworkException::class], $heard);
     }
 }

@@ -11,6 +11,7 @@ use Beepy\Beepy;
 use Beepy\Exception\ApiException;
 use Beepy\Exception\ConfigException;
 use Beepy\Exception\NetworkException;
+use Beepy\Internal\Transport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -49,6 +50,8 @@ final class HttpTest extends TestCase
         yield 'a broken target' => [Server::answer('', '302 Found', 'Location: http://[::bad%zz')];
         yield 'no target' => [Server::answer('', '302 Found')];
         yield 'a body that is cut off' => ["HTTP/1.1 302 Found\r\nLocation: /\r\nContent-Length: 20\r\n\r\n{"];
+        yield 'a head that is cut off' => ["HTTP/1.1 302 Found\r\nLocation: /"];
+        yield 'a redirect after a hint' => ["HTTP/1.1 103 Early Hints\r\n\r\n" . Server::answer('', '302 Found', 'Location: /')];
         yield 'not modified' => ["HTTP/1.1 304 Not Modified\r\n\r\n"];
     }
 
@@ -151,6 +154,89 @@ final class HttpTest extends TestCase
         self::assertStringNotContainsStringIgnoringCase('expect:', $server->requests()[0]);
     }
 
+    public function test_a_redirect_is_not_waited_for(): void
+    {
+        foreach (["HTTP/1.1 302 Found\r\n", "HTTP/1.1 302 Found\r\nLocation: /\r\nContent-Length: 20\r\n\r\n"] as $start) {
+            $server = new Server([$start, 3000]);
+            $began = microtime(true);
+            self::assertSame('redirect', self::reasonOf("http://{$server->host}"));
+            self::assertLessThan(1, microtime(true) - $began);
+        }
+    }
+
+    /** @return iterable<array{int, string, string|null}> */
+    public static function largeAnswers(): iterable
+    {
+        yield 'as large as it may be' => [Transport::LARGEST_BODY, '200 OK', null];
+        yield 'one byte more' => [Transport::LARGEST_BODY + 1, '200 OK', 'http_200'];
+        yield 'an error, which another try could mend' => [Transport::LARGEST_BODY + 1, '503 No', 'http_503'];
+    }
+
+    #[DataProvider('largeAnswers')]
+    public function test_a_body_has_a_largest_size(int $size, string $status, ?string $expected): void
+    {
+        $body = '{"id": "key_1"}';
+        $server = new Server(["HTTP/1.1 {$status}\r\nX-Request-Id: req_1\r\nContent-Length: {$size}\r\n\r\n{$body}", ['spaces' => $size - strlen($body)]]);
+        try {
+            $key = (new Beepy(self::KEY, "http://{$server->host}"))->key()->get();
+            self::assertSame([null, 'key_1'], [$expected, $key->id]);
+        } catch (ApiException $error) {
+            self::assertSame([$expected, 'req_1'], [$error->errorCode, $error->request_id]);
+        }
+        self::assertCount(1, $server->requests());
+    }
+
+    public function test_a_packed_body_is_final(): void
+    {
+        $packed = (string) gzencode('{"id": "key_1", "code": "rate_limited", "title": "Slow down."}');
+        foreach (['200 OK' => 'http_200', '503 No' => 'http_503'] as $status => $expected) {
+            $server = new Server(Server::answer($packed, $status, 'Content-Encoding: gzip'));
+            try {
+                (new Beepy(self::KEY, "http://{$server->host}"))->key()->get();
+                self::fail('it was taken');
+            } catch (ApiException $error) {
+                self::assertSame($expected, $error->errorCode);
+            }
+            self::assertCount(1, $server->requests());
+            self::assertStringNotContainsStringIgnoringCase('accept-encoding', $server->requests()[0]);
+        }
+    }
+
+    public function test_an_empty_code_is_none(): void
+    {
+        $good = Server::answer('{"id": "key_1"}');
+        foreach (['429 Slow' => 2, '503 No' => 2, '409 No' => 1] as $status => $tries) {
+            $server = new Server($good, first: Server::answer('{"code": "", "title": "No."}', $status, 'Retry-After: 0'));
+            try {
+                self::assertSame('key_1', (new Beepy(self::KEY, "http://{$server->host}"))->key()->get()->id);
+            } catch (ApiException $error) {
+                self::assertSame(['http_409', null], [$error->errorCode, $error->problem]);
+            }
+            self::assertCount($tries, $server->requests());
+        }
+    }
+
+    public function test_the_answer_behind_the_hints_counts(): void
+    {
+        $server = new Server(["HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\nX-Request-Id: early\r\n\r\n", 50, Server::answer('{"id": "key_1"}')]);
+        self::assertSame('key_1', (new Beepy(self::KEY, "http://{$server->host}"))->key()->get()->id);
+        self::assertCount(1, $server->requests());
+    }
+
+    public function test_a_very_long_wait_is_not_waited_for(): void
+    {
+        foreach (['11', str_repeat('9', 40)] as $seconds) {
+            $server = new Server(Server::answer('{"code": "rate_limited", "title": "Slow down."}', '429 Slow', "Retry-After: {$seconds}"));
+            try {
+                (new Beepy(self::KEY, "http://{$server->host}"))->key()->get();
+                self::fail('the call did not fail');
+            } catch (ApiException $error) {
+                self::assertSame('rate_limited', $error->errorCode);
+            }
+            self::assertCount(1, $server->requests());
+        }
+    }
+
     public function test_only_the_headers_of_the_last_head_count(): void
     {
         $early = "HTTP/1.1 103 Early Hints\r\nX-Request-Id: early\r\nRetry-After: 1\r\n\r\n";
@@ -193,7 +279,7 @@ final class HttpTest extends TestCase
     /** @return iterable<array{string, int|null}> */
     public static function retryAfters(): iterable
     {
-        yield from [['3', 3], ['0', 0], ['1.5', null], ['-1', null], ['', null], ['Wed, 23 Dec 2026 07:28:00 GMT', null], [str_repeat('9', 5000), null]];
+        yield from [['3', 3], ['0', 0], ['1.5', null], ['-1', null], ['', null], ['Wed, 23 Dec 2026 07:28:00 GMT', null], ['0000000000000000000007', 7], ['999999999999999999', 999_999_999_999_999_999], ['9999999999999999999', PHP_INT_MAX], [str_repeat('9', 5000), PHP_INT_MAX]];
     }
 
     #[DataProvider('retryAfters')]

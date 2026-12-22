@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace Beepy\Resource;
 
-use Beepy\Internal\Answer;
 use Beepy\Internal\Check;
 use Beepy\Internal\Http;
 use Beepy\Internal\Json;
@@ -34,9 +33,12 @@ final readonly class Asks
      */
     public function create(array $ask, ?string $idempotencyKey = null): Ask
     {
-        $answer = $this->send($ask, $idempotencyKey);
-
-        return $answer->read(Ask::class, $answer->isReplayed($idempotencyKey));
+        return $this->http->call(
+            'POST',
+            '/v1/asks',
+            body: Json::write((object) $ask),
+            idempotencyKey: Check::idempotencyKey($idempotencyKey),
+        )->newAsk($idempotencyKey);
     }
 
     /** One ask, with its answer once there is one. */
@@ -102,27 +104,12 @@ final readonly class Asks
     public function createAndWait(array $ask, ?string $idempotencyKey = null, float $timeout = 600.0): WaitResult
     {
         Check::seconds('timeout', $timeout);
-        $answer = $this->send($ask, $idempotencyKey);
-        $created = $answer->read(Ask::class, $answer->isReplayed($idempotencyKey));
-        if ($created->id === '') {
-            throw $answer->unreadable(); // nobody could say which answer belongs to it
-        }
+        $created = $this->create($ask, $idempotencyKey);
         if ($created->status !== 'pending') {
             return new WaitResult($created, $created->status, $created->replayed);
         }
 
         return $this->untilAnswered($created->id, $timeout, $created->replayed);
-    }
-
-    /** @param array<string, mixed> $ask */
-    private function send(array $ask, ?string $idempotencyKey): Answer
-    {
-        return $this->http->call(
-            'POST',
-            '/v1/asks',
-            body: Json::write((object) $ask),
-            idempotencyKey: Check::idempotencyKey($idempotencyKey),
-        );
     }
 
     private function untilAnswered(string $askId, float $timeout, bool $replayed): WaitResult

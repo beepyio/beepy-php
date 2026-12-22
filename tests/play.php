@@ -8,7 +8,7 @@ declare(strict_types=1);
 // The program behind `Server`. It plays the same steps on every connection, or `first` on the first one:
 // php play.php '{"steps": [{"send": "<base64>"}, {"sleep_ms": 50}], "read": true, "certificate": null, "log": "<file>", "first": null}'
 
-/** @var array{steps: list<array{send?: string, sleep_ms?: int<0, max>}>, read: bool, certificate: string|null, log: string, first: string|null} $play */
+/** @var array{steps: list<array{send?: string, sleep_ms?: int<0, max>, spaces?: int<0, max>}>, read: bool, certificate: string|null, log: string, first: string|null} $play */
 $play = json_decode($argv[1] ?? '', true, 512, JSON_THROW_ON_ERROR);
 $context = stream_context_create(['ssl' => ['local_cert' => $play['certificate'] ?? '']]);
 $listener = stream_socket_server('tcp://127.0.0.1:0', flags: STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, context: $context);
@@ -39,7 +39,7 @@ while ($connection = @stream_socket_accept($listener, 30)) {
     $play['first'] = null;
     foreach ($steps as $step) {
         usleep(($step['sleep_ms'] ?? 0) * 1000);
-        if (@fwrite($connection, base64_decode($step['send'] ?? '')) === false) {
+        if (@fwrite($connection, base64_decode($step['send'] ?? '') . str_repeat(' ', $step['spaces'] ?? 0)) === false) {
             break; // the client went away, as it should after a time-out
         }
     }

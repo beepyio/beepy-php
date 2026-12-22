@@ -32,6 +32,26 @@ final class ReaderTest extends TestCase
         self::assertSame([], self::ask(['answer' => new \stdClass()])->answer?->answers);
     }
 
+    /** @return iterable<array{string, int|null}> */
+    public static function numbers(): iterable
+    {
+        yield from [['3.0', 3], ['3e0', 3], ['-3.0', -3], ['-0.0', 0], ['1e3', 1000], ['9223372036854775807', PHP_INT_MAX]];
+        yield from [['3.5', null], ['1e30', null], ['9223372036854775808', null], ['-1e30', null], ['"3"', null]];
+    }
+
+    #[DataProvider('numbers')]
+    public function test_a_whole_number_may_be_written_with_a_point(string $number, ?int $read): void
+    {
+        $answer = new Answer(200, [], "{\"retry_after_s\": {$number}, \"metadata\": {\"n\": {$number}}}");
+        try {
+            $ask = $answer->read(Ask::class);
+            self::assertSame($read, $ask->retry_after_s);
+            self::assertSame(json_decode($number), $ask->metadata['n'] ?? null); // the caller's own stays as it is
+        } catch (ApiException $error) {
+            self::assertSame([null, 'http_200'], [$read, $error->errorCode]);
+        }
+    }
+
     /** @return iterable<array{array<string, mixed>}> */
     public static function wrongTypes(): iterable
     {

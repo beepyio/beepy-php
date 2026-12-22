@@ -51,12 +51,16 @@ final readonly class Answer
         return $ownKey !== null && strtolower($this->header('Idempotent-Replayed') ?? '') === 'true';
     }
 
-    /** The `Retry-After` header when it is a whole number. */
+    /** The `Retry-After` header when it is a whole number. One too long for PHP is the largest that PHP has. */
     public function retryAfter(): ?int
     {
         $text = $this->header('Retry-After') ?? '';
 
-        return preg_match('/^[0-9]{1,15}$/D', $text) === 1 ? (int) $text : null;
+        if (preg_match('/^[0-9]+$/D', $text) !== 1) {
+            return null;
+        }
+
+        return strlen(ltrim($text, '0')) > 18 ? PHP_INT_MAX : (int) $text;
     }
 
     /**
@@ -90,6 +94,18 @@ final readonly class Answer
 
             return new Ask($from);
         }));
+    }
+
+    /**
+     * The ask that a create call made. Nobody could say which answer belongs to one without an ID.
+     *
+     * @param  string|null  $ownKey  The caller's idempotency key, if there is one.
+     */
+    public function newAsk(?string $ownKey): Ask
+    {
+        $ask = $this->read(Ask::class, $this->isReplayed($ownKey));
+
+        return $ask->id !== '' ? $ask : throw $this->unreadable();
     }
 
     private function sameAsk(string $askId, Ask $ask): Ask
@@ -183,8 +199,10 @@ final readonly class Answer
         } catch (\JsonException) {
             return null;
         }
-        $isProblem = $data instanceof \stdClass && is_string($data->code ?? null) && is_string($data->title ?? null);
+        if (! $data instanceof \stdClass || ! is_string($data->code ?? null) || ! is_string($data->title ?? null)) {
+            return null;
+        }
 
-        return $isProblem ? new Problem(new Fields($data, strict: false)) : null;
+        return $data->code === '' ? null : new Problem(new Fields($data, strict: false));
     }
 }
