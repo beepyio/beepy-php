@@ -12,11 +12,13 @@ use Beepy\Exception\ApiException;
 use Beepy\Exception\BeepyException;
 use Beepy\Exception\ConfigException;
 use Beepy\Exception\NetworkException;
+use Beepy\Exception\WebhookException;
 use Beepy\Internal\Answer;
 use Beepy\Internal\Clock;
 use Beepy\Model\Ask;
 use Beepy\Version;
 use Beepy\WaitResult;
+use Beepy\Webhook;
 
 /**
  * Reads one call per line, passes it to the SDK, and writes back what came. It judges nothing.
@@ -146,10 +148,15 @@ final class KitDriver
             }
         }
         $client = new Beepy($message['client']['api_key'], $message['base_url'], ...$options, onRetry: $onRetry);
-        self::setClock($client, new KitClock($message['kit_url'], (float) $message['now_ms']));
+        $clock = new KitClock($message['kit_url'], (float) $message['now_ms']);
+        self::setClock($client, $clock);
 
         $op = $this->ops[$message['op']] ?? null;
-        $on = $op !== null && isset($op['on']) ? self::holder($message['args']) : $client;
+        $on = match (true) {
+            $op === null, ! isset($op['on']) => $client,
+            $op['on'] === ['Webhook'] => self::webhook($message['args'], $clock),
+            default => self::holder($message['args']),
+        };
         $method = $op === null ? null : self::method($on, $op['names']['php']['access']);
         if ($op === null || $method === null) {
             throw new \LogicException("no op {$message['op']}");
@@ -174,6 +181,26 @@ final class KitDriver
         }
 
         return new WaitResult($ask, is_string($result->end) ? $result->end : throw new \LogicException('a result without an end'));
+    }
+
+    /**
+     * The check that the call is made on. The arguments keep what is for the method.
+     *
+     * @param  array<string, mixed>  $args
+     */
+    private static function webhook(array &$args, Clock $clock): Webhook
+    {
+        ['secret' => $secret, 'tolerance_s' => $tolerance] = $args + ['secret' => null, 'tolerance_s' => null];
+        unset($args['secret'], $args['tolerance_s']);
+        if (! is_string($secret)) {
+            throw new \LogicException('a webhook check without a secret');
+        }
+        $webhook = is_int($tolerance) || is_float($tolerance) ? new Webhook($secret, tolerance: $tolerance) : new Webhook($secret);
+        (function () use ($clock): void {
+            $this->now = $clock->now(...);
+        })->call($webhook);
+
+        return $webhook;
     }
 
     /**
@@ -215,7 +242,7 @@ final class KitDriver
                 continue;
             }
             $value = $args[$name];
-            $isArray = in_array($in, ['body', 'query'], true) || $name === 'query';
+            $isArray = in_array($in, ['body', 'query'], true) || in_array($name, ['query', 'headers'], true);
             $arguments[$inOrder ? count($arguments) : self::CALL_OPTIONS[$name] ?? $name] = $isArray && $value instanceof \stdClass ? get_object_vars($value) : $value;
             unset($args[$name]);
         }
@@ -270,6 +297,7 @@ final class KitDriver
                 'retry_after_s' => $error->retry_after_s,
             ],
             $error instanceof NetworkException => ['type' => 'network', 'message' => $message, 'url' => $error->url, 'reason' => $error->reason],
+            $error instanceof WebhookException => ['type' => 'webhook', 'message' => $message, 'reason' => $error->reason],
             $error instanceof ConfigException => ['type' => 'config', 'message' => $message],
             default => ['type' => 'driver', 'message' => $error::class . ": {$message}"],
         };

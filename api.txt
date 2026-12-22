@@ -18,6 +18,8 @@ Beepy\Exception\ConfigException extends InvalidArgumentException implements Beep
 Beepy\Exception\NetworkException extends RuntimeException implements Beepy\Exception\BeepyException
 Beepy\Exception\NetworkException->reason: string
 Beepy\Exception\NetworkException->url: string
+Beepy\Exception\WebhookException extends RuntimeException implements Beepy\Exception\BeepyException
+Beepy\Exception\WebhookException->reason: string
 Beepy\Model\AnswerValue
 Beepy\Model\AnswerValue->options: list<string>|null
 Beepy\Model\AnswerValue->text: ?string
@@ -293,3 +295,13 @@ Beepy\WaitResult->approved(string $question = 'confirm', string $option = 'appro
 Beepy\WaitResult->ask: Beepy\Model\Ask
 Beepy\WaitResult->end: string
 Beepy\WaitResult->replayed: bool
+Beepy\Webhook
+Beepy\Webhook->__construct(string|false $secret, float $tolerance = 300.0)
+Beepy\Webhook->verify(string $payload, array $headers): Beepy\WebhookEvent
+Beepy\WebhookEvent
+Beepy\WebhookEvent->ask: ?Beepy\Model\Ask
+Beepy\WebhookEvent->data: array<string, mixed>
+Beepy\WebhookEvent->id: string
+Beepy\WebhookEvent->run: ?Beepy\Model\Run
+Beepy\WebhookEvent->timestamp: string
+Beepy\WebhookEvent->type: string
