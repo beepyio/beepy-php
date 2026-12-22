@@ -28,7 +28,7 @@ final readonly class Address
 
     public bool $isThisComputer;
 
-    public function __construct(string $url)
+    public function __construct(#[\SensitiveParameter] string $url)
     {
         $isUrl = preg_match('/[^\x21-\x7e]/', $url) === 0 && preg_match(self::URL, $url, $parts) === 1;
         $port = $isUrl && ($parts[3] ?? '') !== '' ? (int) $parts[3] : null;

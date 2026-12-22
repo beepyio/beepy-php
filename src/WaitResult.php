@@ -9,7 +9,11 @@ namespace Beepy;
 
 use Beepy\Model\Ask;
 
-/** How the wait for an answer ended. */
+/**
+ * How the wait for an answer ended.
+ *
+ * Ask it with `approved()`. PHP takes every object as true, so `if ($result)` is true after a Deny as well.
+ */
 final readonly class WaitResult
 {
     /** @internal */

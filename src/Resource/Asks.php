@@ -93,6 +93,8 @@ final readonly class Asks
     /**
      * Sends an ask and waits for its answer: `create`, then `waitForAnswer`.
      *
+     * Look at the result with `approved()`: `if ($result)` alone is always true.
+     *
      * With an idempotency key that was used before, this is the earlier ask, and its answer counts again.
      *
      * When the wait fails with an error, the ask may still be open, and people can still answer it. To keep its ID for

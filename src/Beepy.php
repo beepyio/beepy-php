@@ -47,6 +47,7 @@ final class Beepy
     public function __construct(
         #[\SensitiveParameter]
         string $apiKey,
+        #[\SensitiveParameter] // it could be the key in the wrong place, or hold a password
         string $baseUrl = self::BASE_URL,
         float $timeout = 15.0,
         int $maxTries = 3,
