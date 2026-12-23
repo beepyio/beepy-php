@@ -134,6 +134,54 @@ final class CallTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{\Closure(Beepy): mixed}> */
+    public static function writesThatReturnAnObject(): iterable
+    {
+        yield 'posts.create' => [static fn(Beepy $beepy) => $beepy->posts()->create(['title' => 'Done'])];
+        yield 'posts.resolve' => [static fn(Beepy $beepy) => $beepy->posts()->resolve('p')];
+        yield 'runs.start' => [static fn(Beepy $beepy) => $beepy->runs()->start(['run_key' => 'r', 'title' => 'Backup'])];
+        yield 'runs.end' => [static fn(Beepy $beepy) => $beepy->runs()->end('r', ['result' => 'succeeded'])];
+    }
+
+    /** @param \Closure(Beepy): mixed $call */
+    #[DataProvider('writesThatReturnAnObject')]
+    public function test_a_write_that_comes_back_without_an_id_is_an_error(\Closure $call): void
+    {
+        foreach (['{"title": "Done", "status": "open"}', '{"id": null}', '{"id": ""}', '{"message": "Service is starting"}', '{}'] as $body) {
+            foreach ([200, 201] as $status) {
+                $server = new Server(Server::answer($body, "{$status} Fine"));
+                try {
+                    $call(self::client($server));
+                    self::fail("{$body} was taken");
+                } catch (ApiException $error) {
+                    self::assertSame("http_{$status}", $error->errorCode);
+                }
+                self::assertCount(1, $server->requests());
+            }
+        }
+    }
+
+    public function test_a_status_that_is_new_is_never_an_approval(): void
+    {
+        foreach (['delegated', 'Answered', 'answered ', 'approved', ''] as $status) {
+            $body = '{"id": "' . self::ID . '", "status": "' . $status . '", "answer": {"answers": {"confirm": {"options": ["approve"]}}}}';
+            $server = new Server(Server::answer($body));
+            $beepy = self::client($server);
+            $ask = $beepy->asks()->get(self::ID);
+            self::assertFalse($ask->approved());
+            foreach ([$beepy->asks()->waitForAnswer($ask), $beepy->asks()->waitForAnswer(self::ID), $beepy->asks()->createAndWait(['title' => 'Ship?'])] as $result) {
+                self::assertSame($status, $result->end);
+                self::assertFalse($result->approved());
+            }
+
+            // The last read, when the time is up.
+            $server = new Server(Server::answer($body), first: Server::answer('', '503 No'));
+            $result = self::client($server)->asks()->waitForAnswer(self::ID, timeout: 0.1);
+            self::assertSame($status, $result->end);
+            self::assertFalse($result->approved());
+        }
+    }
+
     public function test_replayed_tells_of_an_earlier_call_only(): void
     {
         $replayed = static function (string $status, \Closure $call): bool {

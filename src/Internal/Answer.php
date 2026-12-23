@@ -10,7 +10,10 @@ namespace Beepy\Internal;
 use Beepy\Exception\ApiException;
 use Beepy\Model\Ask;
 use Beepy\Model\Page;
+use Beepy\Model\Post;
+use Beepy\Model\PostWriteResult;
 use Beepy\Model\Problem;
+use Beepy\Model\Run;
 use Beepy\RawResponse;
 
 /**
@@ -97,15 +100,20 @@ final readonly class Answer
     }
 
     /**
-     * The ask that a create call made. Nobody could say which answer belongs to one without an ID.
+     * What a write made or changed. Without an ID it is no proof that the write was done, and nobody could ask for it
+     * again.
      *
-     * @param  string|null  $ownKey  The caller's idempotency key, if there is one.
+     * @template T of Ask|Post|PostWriteResult|Run
+     *
+     * @param  class-string<T>  $class
+     * @param  bool  ...$ours  What the object holds beside the API's fields.
+     * @return T
      */
-    public function newAsk(?string $ownKey): Ask
+    public function written(string $class, bool ...$ours): Ask|Post|PostWriteResult|Run
     {
-        $ask = $this->read(Ask::class, $this->isReplayed($ownKey));
+        $written = $this->read($class, ...$ours);
 
-        return $ask->id !== '' ? $ask : throw $this->unreadable();
+        return $written->id !== '' ? $written : throw $this->unreadable();
     }
 
     private function sameAsk(string $askId, Ask $ask): Ask

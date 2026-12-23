@@ -33,12 +33,14 @@ final readonly class Asks
      */
     public function create(array $ask, ?string $idempotencyKey = null): Ask
     {
-        return $this->http->call(
+        $answer = $this->http->call(
             'POST',
             '/v1/asks',
             body: Json::write((object) $ask),
             idempotencyKey: Check::idempotencyKey($idempotencyKey),
-        )->newAsk($idempotencyKey);
+        );
+
+        return $answer->written(Ask::class, $answer->isReplayed($idempotencyKey));
     }
 
     /** One ask, with its answer once there is one. */

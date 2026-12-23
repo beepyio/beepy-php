@@ -36,7 +36,7 @@ final readonly class Runs
             idempotencyKey: Check::idempotencyKey($idempotencyKey),
         );
 
-        return $answer->read(Run::class, $answer->status === 200 || $answer->isReplayed($idempotencyKey));
+        return $answer->written(Run::class, $answer->status === 200 || $answer->isReplayed($idempotencyKey));
     }
 
     /**
@@ -92,7 +92,7 @@ final readonly class Runs
             idempotencyKey: Check::idempotencyKey($idempotencyKey),
         );
 
-        return $answer->read(Run::class, $answer->isReplayed($idempotencyKey));
+        return $answer->written(Run::class, $answer->isReplayed($idempotencyKey));
     }
 
     /** @return non-empty-string */
