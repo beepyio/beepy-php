@@ -1,0 +1,8 @@
+# Changelog
+
+## 0.1.0 (2026-12-23)
+
+
+### Features
+
+* add the Beepy SDK for PHP ([99859a9](https://github.com/beepyio/beepy-php/commit/99859a9a12c6f4c660e8d88d847959e98aba597b))
