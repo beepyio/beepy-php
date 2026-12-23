@@ -21,8 +21,10 @@ final class SystemClock implements Clock
 
     public function sleep(float $seconds): void
     {
-        if ($seconds > 0) {
-            usleep((int) ceil($seconds * 1e6));
+        // A signal with a handler ends usleep() early, so it goes on until the time is up.
+        $end = $this->now() + $seconds;
+        while (($left = $end - $this->now()) > 0) {
+            usleep((int) ceil($left * 1e6));
         }
     }
 }

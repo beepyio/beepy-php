@@ -13,6 +13,7 @@ use Beepy\Exception\ConfigException;
 use Beepy\Exception\NetworkException;
 use Beepy\Internal\Transport;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 
 /** How curl is used: no redirect, one time limit over a whole call, and nothing of its own in the request. */
@@ -310,6 +311,34 @@ final class HttpTest extends TestCase
             self::assertGreaterThanOrEqual(1, microtime(true) - $began);
         }
         self::assertSame([['http_503', 1.0, 2]], $heard);
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    public function test_a_signal_does_not_cut_the_pause_short(): void
+    {
+        $heard = 0;
+        $before = pcntl_async_signals(true);
+        pcntl_signal(SIGUSR1, function () use (&$heard): void {
+            $heard++;
+        });
+        $server = new Server(Server::answer('', '503 No', 'Retry-After: 1'));
+        $signals = null;
+        $began = microtime(true);
+        try {
+            (new Beepy(self::KEY, "http://{$server->host}", maxTries: 2, onRetry: function () use (&$signals): void {
+                $signals = proc_open(['sh', '-c', 'for i in 1 2; do sleep 0.2; kill -USR1 ' . getmypid() . '; done'], [], $pipes);
+            }))->key()->get();
+            self::fail('the call did not fail');
+        } catch (ApiException) {
+            self::assertGreaterThanOrEqual(1, microtime(true) - $began);
+            self::assertSame(2, $heard);
+        } finally {
+            if (is_resource($signals)) {
+                proc_close($signals);
+            }
+            pcntl_signal(SIGUSR1, SIG_DFL);
+            pcntl_async_signals($before);
+        }
     }
 
     public function test_a_filter_is_sent_as_the_api_reads_it(): void
