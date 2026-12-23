@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace Beepy\Internal;
 
-use Beepy\Exception\ApiException;
 use Beepy\Exception\NetworkException;
 
 /**
@@ -15,7 +14,7 @@ use Beepy\Exception\NetworkException;
  *
  * @internal
  */
-final readonly class Transport
+final readonly class Transport implements Network
 {
     /** No answer of the API comes near it. Without a limit a broken server could fill the memory. */
     public const int LARGEST_BODY = 32 * 1024 * 1024;
@@ -30,16 +29,6 @@ final readonly class Transport
         $this->apiKey = new \SensitiveParameterValue($apiKey);
     }
 
-    /**
-     * @param  non-empty-string  $method
-     * @param  non-empty-string  $target  The path and the query.
-     * @param  list<string>  $headers
-     * @param  non-empty-string|null  $body
-     * @param  float  $timeout  Seconds for the whole exchange: connecting, sending and reading.
-     *
-     * @throws NetworkException
-     * @throws ApiException When the body is too large to be an answer of the API, or packed.
-     */
     public function exchange(string $method, string $target, array $headers, ?string $body, float $timeout): Answer
     {
         $received = [];

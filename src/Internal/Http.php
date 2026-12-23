@@ -19,17 +19,20 @@ use Beepy\Exception\NetworkException;
  */
 final class Http
 {
-    /** A test puts its own in the place of this one. */
+    /** A test puts its own in the place of these two. */
     public Clock $clock;
+
+    public Network $network;
 
     /** @param (\Closure(BeepyException, float, int): mixed)|null $onRetry */
     public function __construct(
-        private readonly Transport $transport,
+        Network $network,
         private readonly string $userAgent,
         public readonly float $timeout,
         private readonly int $maxTries,
         private readonly ?\Closure $onRetry,
     ) {
+        $this->network = $network;
         $this->clock = new SystemClock();
     }
 
@@ -62,7 +65,7 @@ final class Http
 
         for ($try = 1; ; $try++) {
             try {
-                $answer = $this->transport->exchange($method, $target, $headers, $body, $timeout ?? $this->timeout);
+                $answer = $this->network->exchange($method, $target, $headers, $body, $timeout ?? $this->timeout);
                 if ($answer->status >= 200 && $answer->status < 300) {
                     return $answer;
                 }

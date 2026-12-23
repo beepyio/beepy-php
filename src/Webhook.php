@@ -74,7 +74,7 @@ final class Webhook
         if (abs(($this->now)() - (int) $timestamp) > $this->tolerance) {
             throw new WebhookException('timestamp_out_of_tolerance');
         }
-        if (! $this->isSigned("{$id}.{$timestamp}.{$payload}", $signatures)) {
+        if (! self::isIn($signatures, $this->signature($id, $timestamp, $payload))) {
             throw new WebhookException('no_matching_signature');
         }
 
@@ -87,12 +87,22 @@ final class Webhook
         return ['tolerance' => $this->tolerance];
     }
 
-    /** Whether one entry is the signature of the text. There are two while the secret of an endpoint is changed. */
-    private function isSigned(string $text, string $signatures): bool
+    /**
+     * The bytes of the signature that an event must have.
+     *
+     * @internal
+     */
+    public function signature(string $id, string $timestamp, string $payload): string
     {
         /** @var string $secret */
         $secret = $this->secret->getValue();
-        $expected = hash_hmac('sha256', $text, $secret, true);
+
+        return hash_hmac('sha256', "{$id}.{$timestamp}.{$payload}", $secret, true);
+    }
+
+    /** Whether one entry is that signature. There are two while the secret of an endpoint is changed. */
+    private static function isIn(string $signatures, string $expected): bool
+    {
         foreach (explode(' ', $signatures) as $entry) {
             if (str_starts_with($entry, 'v1,') && hash_equals($expected, self::decoded(substr($entry, strlen('v1,'))) ?? '')) {
                 return true;

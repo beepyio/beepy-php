@@ -16,6 +16,9 @@ use Beepy\Exception\WebhookException;
 use Beepy\Internal\Answer;
 use Beepy\Internal\Clock;
 use Beepy\Model\Ask;
+use Beepy\Testing\FakeBeepy;
+use Beepy\Testing\SentRequest;
+use Beepy\Testing\SignedEvent;
 use Beepy\Version;
 use Beepy\WaitResult;
 use Beepy\Webhook;
@@ -24,6 +27,7 @@ use Beepy\Webhook;
  * Reads one call per line, passes it to the SDK, and writes back what came. It judges nothing.
  *
  * @phpstan-type Op array{op: string, on?: list<string>, arguments: list<array{name: string, in: string}>, names: array{php: array{access: non-empty-list<string>}}}
+ * @phpstan-type Line array{script?: string, read?: string, op?: string, args?: \stdClass}
  * @phpstan-type Call array{id: string, base_url: string, kit_url: string, client: array{api_key: string, timeout_s?: int|float, max_tries?: int, user_agent?: string}, now_ms: int|float, op: string, args: array<string, mixed>}
  */
 final class KitDriver
@@ -38,15 +42,21 @@ final class KitDriver
     /** @var array<string, Op> By name. */
     private array $ops = [];
 
+    /** @var array<string, string> The names of the lines and the lists of the test helper, by the kit's. */
+    private array $testing = [];
+
     /** @var array<string, true> The fields that hold a JSON object of any names, as `Type.field`. */
     private array $maps = [];
 
     public function __construct(string $kitFolder)
     {
-        /** @var array{ops: list<Op>} $interface */
+        /** @var array{ops: list<Op>, testing: array{script: list<array{name: string, php: string}>, reads: list<array{name: string, php: string}>}} $interface */
         $interface = self::file("{$kitFolder}/interface/interface.json");
         foreach ($interface['ops'] as $op) {
             $this->ops[$op['op']] = $op;
+        }
+        foreach ([...$interface['testing']['script'], ...$interface['testing']['reads']] as $name) {
+            $this->testing[$name['name']] = rtrim($name['php'], '()');
         }
         /** @var array{returned: list<array{name: string, fields: list<array{name: string, type: string}>}>, ours: list<array{name: string, fields: list<array{name: string, type: string}>}>} $models */
         $models = self::file("{$kitFolder}/interface/models.json");
@@ -85,6 +95,9 @@ final class KitDriver
         $client = new Beepy('bpy_test_example');
         $built = array_filter($this->ops, static function (array $op) use ($client): bool {
             $access = $op['names']['php']['access'];
+            if (($op['on'] ?? []) === ['testing']) {
+                return class_exists("Beepy\\Testing\\{$access[0]}");
+            }
             foreach ($op['on'] ?? [] as $on) {
                 if (! method_exists("Beepy\\Model\\{$on}", $access[0]) && ! method_exists("Beepy\\{$on}", $access[0])) {
                     return false;
@@ -112,35 +125,49 @@ final class KitDriver
             $message[$name] = $message[$name] instanceof \stdClass ? get_object_vars($message[$name]) : [];
         }
         /** @var Call $message */
+        return ['id' => $message['id'], ...$this->outcome(fn(): mixed => $this->call($message, $onRetry)), 'retries' => $retries];
+    }
+
+    /**
+     * What came of one call.
+     *
+     * @param  \Closure(): mixed  $call
+     * @return array<string, mixed>
+     */
+    private function outcome(\Closure $call): array
+    {
         try {
-            $result = $this->call($message, $onRetry);
+            $result = $call();
         } catch (\Throwable $error) {
             $extra = $error instanceof ApiException ? $error->problem?->extra : null;
 
-            return [
-                'id' => $message['id'],
-                'ok' => false,
-                'error' => $this->error($error),
-                'extra_keys' => array_keys($extra ?? []),
-                'retries' => $retries,
-            ];
+            return ['ok' => false, 'error' => $this->error($error), 'extra_keys' => array_keys($extra ?? [])];
         }
         $holder = $result instanceof WaitResult ? $result->ask : $result;
         $extra = is_object($holder) ? get_object_vars($holder)['extra'] ?? [] : [];
 
         return [
-            'id' => $message['id'],
             'ok' => true,
             'result' => $this->written($result),
             ...(is_object($result) && property_exists($result, 'replayed') ? ['replayed' => $result->replayed] : []),
             'extra_keys' => is_array($extra) ? array_keys($extra) : [],
-            'retries' => $retries,
         ];
     }
 
     /** @param Call $message */
     private function call(array $message, \Closure $onRetry): mixed
     {
+        if ($message['op'] === 'testing.fake') {
+            return $this->fake($message['args']['steps']);
+        }
+        if ($message['op'] === 'testing.signed_event') {
+            /** @var array{secret: string, type: string, data: \stdClass} $args */
+            $args = $message['args'];
+            /** @var array<string, mixed> $data */
+            $data = get_object_vars($args['data']);
+
+            return new SignedEvent($args['secret'], $args['type'], $data);
+        }
         $options = [];
         foreach (self::CLIENT_OPTIONS as $given => $name) {
             if (array_key_exists($given, $message['client'])) {
@@ -151,18 +178,79 @@ final class KitDriver
         $clock = new KitClock($message['kit_url'], (float) $message['now_ms']);
         self::setClock($client, $clock);
 
-        $op = $this->ops[$message['op']] ?? null;
+        return $this->callOn($client, $clock, $message['op'], $message['args']);
+    }
+
+    /** @param array<string, mixed> $args */
+    private function callOn(Beepy $client, ?Clock $clock, string $name, array $args): mixed
+    {
+        $op = $this->ops[$name] ?? null;
         $on = match (true) {
             $op === null, ! isset($op['on']) => $client,
-            $op['on'] === ['Webhook'] => self::webhook($message['args'], $clock),
-            default => self::holder($message['args']),
+            $op['on'] === ['Webhook'] && $clock !== null => self::webhook($args, $clock),
+            default => self::holder($args),
         };
         $method = $op === null ? null : self::method($on, $op['names']['php']['access']);
         if ($op === null || $method === null) {
-            throw new \LogicException("no op {$message['op']}");
+            throw new \LogicException("no op {$name}");
         }
 
-        return $method(...self::arguments($op, $message['args']));
+        return $method(...self::arguments($op, $args));
+    }
+
+    /**
+     * A whole test on one fake.
+     *
+     * @return list<array<string, mixed>> What came of each line.
+     */
+    private function fake(mixed $lines): array
+    {
+        $fake = new FakeBeepy();
+        $outcomes = [];
+        foreach (is_array($lines) ? $lines : [] as $line) {
+            /** @var Line $line */
+            $line = $line instanceof \stdClass ? get_object_vars($line) : [];
+            $outcomes[] = $this->outcome(fn(): mixed => $this->line($fake, $line, $outcomes));
+        }
+
+        return $outcomes;
+    }
+
+    /**
+     * @param  Line  $line
+     * @param  list<array<string, mixed>>  $outcomes  Of the lines before this one.
+     */
+    private function line(FakeBeepy $fake, array $line, array $outcomes): mixed
+    {
+        /** @var array<string, mixed> $args */
+        $args = array_map(static fn(mixed $value): mixed => self::filled($value, $outcomes), get_object_vars($line['args'] ?? new \stdClass()));
+        if (isset($line['op'])) {
+            return $this->callOn($fake->client, null, $line['op'], $args);
+        }
+        $method = [$fake, $this->testing[$line['script'] ?? $line['read'] ?? ''] ?? ''];
+        if (! is_callable($method)) {
+            throw new \LogicException('a line that is no line');
+        }
+
+        return $method(...array_map(static fn(mixed $value): mixed => $value instanceof \stdClass ? get_object_vars($value) : $value, array_values($args)));
+    }
+
+    /**
+     * A value, or what an earlier line returned where the value says so.
+     *
+     * @param  list<array<string, mixed>>  $outcomes
+     */
+    private static function filled(mixed $value, array $outcomes): mixed
+    {
+        if (! $value instanceof \stdClass || ! is_int($value->result_of ?? null)) {
+            return $value;
+        }
+        $found = $outcomes[$value->result_of - 1]['result'] ?? null;
+        foreach (is_string($value->field ?? null) ? explode('.', $value->field) : [] as $name) {
+            $found = $found instanceof \stdClass ? $found->{$name} ?? null : null;
+        }
+
+        return $found ?? throw new \LogicException('that line returned nothing');
     }
 
     /**
@@ -272,6 +360,9 @@ final class KitDriver
         }
         $type = (new \ReflectionClass($value))->getShortName();
         $properties = get_object_vars($value);
+        if ($value instanceof SentRequest && $value->json === []) {
+            $properties['json'] = new \stdClass(); // a body is always an object
+        }
         $fields = [];
         foreach (array_diff_key($properties, self::NOT_THE_APIS) as $name => $field) {
             $written = $this->written($field);
@@ -299,6 +390,7 @@ final class KitDriver
             $error instanceof NetworkException => ['type' => 'network', 'message' => $message, 'url' => $error->url, 'reason' => $error->reason],
             $error instanceof WebhookException => ['type' => 'webhook', 'message' => $message, 'reason' => $error->reason],
             $error instanceof ConfigException => ['type' => 'config', 'message' => $message],
+            $error instanceof \AssertionError => ['type' => 'mistake', 'message' => $message],
             default => ['type' => 'driver', 'message' => $error::class . ": {$message}"],
         };
     }

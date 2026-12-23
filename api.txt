@@ -290,6 +290,28 @@ Beepy\Resource\Runs->get(string $run): Beepy\Model\Run
 Beepy\Resource\Runs->heartbeat(string $run): void
 Beepy\Resource\Runs->start(array $run, ?string $idempotencyKey = null): Beepy\Model\Run
 Beepy\Resource\Runs->update(string $run, array $update): void
+Beepy\Testing\FakeBeepy
+Beepy\Testing\FakeBeepy->__construct()
+Beepy\Testing\FakeBeepy->answer(array $answers): void
+Beepy\Testing\FakeBeepy->approve(): void
+Beepy\Testing\FakeBeepy->client: Beepy\Beepy
+Beepy\Testing\FakeBeepy->deny(): void
+Beepy\Testing\FakeBeepy->expire(): void
+Beepy\Testing\FakeBeepy->fail(int $status, string $code): void
+Beepy\Testing\FakeBeepy->noAnswer(): void
+Beepy\Testing\FakeBeepy->noNetwork(): void
+Beepy\Testing\FakeBeepy->sent(): list<SentRequest>
+Beepy\Testing\FakeBeepy->sentAsks(): list<array<string, mixed>>
+Beepy\Testing\FakeBeepy->sentPosts(): list<array<string, mixed>>
+Beepy\Testing\SentRequest
+Beepy\Testing\SentRequest->idempotency_key: ?string
+Beepy\Testing\SentRequest->json: mixed
+Beepy\Testing\SentRequest->method: string
+Beepy\Testing\SentRequest->path: string
+Beepy\Testing\SignedEvent
+Beepy\Testing\SignedEvent->__construct(string|false $secret, string $type, array $data)
+Beepy\Testing\SignedEvent->headers: array<string, string>
+Beepy\Testing\SignedEvent->payload: string
 Beepy\WaitResult
 Beepy\WaitResult->approved(string $question = 'confirm', string $option = 'approve'): bool
 Beepy\WaitResult->ask: Beepy\Model\Ask
