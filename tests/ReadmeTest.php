@@ -129,7 +129,7 @@ final class ReadmeTest extends TestCase
     public function test_every_block_is_tested(): void
     {
         self::assertSame(
-            ['API key', 'First post', 'Ask and wait for the answer', 'Report a run', 'Check a webhook signature', 'Errors and retries'],
+            ['API key', 'First post', 'Ask and wait for the answer', 'Report a run', 'Check a webhook signature', 'Errors and retries', 'Test your code'],
             array_keys(self::blocks()),
         );
     }
@@ -241,11 +241,33 @@ final class ReadmeTest extends TestCase
         }
     }
 
+    /** The functions of the block that start with `public` stand in a test class of the reader; here in this one. */
+    private static function readersTest(): string
+    {
+        [$code, $tests] = explode("\npublic function", self::blocks()['Test your code'], 2);
+        $loader = var_export(__DIR__ . '/../vendor/autoload.php', true);
+        $file = self::$folder . '/DeployTest.php';
+        file_put_contents($file, "<?php\n\ndeclare(strict_types=1);\n\nrequire_once {$loader};\n\n{$code}\nfinal class DeployTest extends PHPUnit\Framework\TestCase\n{\npublic function{$tests}}\n");
+
+        return $file;
+    }
+
+    public function test_test_your_code(): void
+    {
+        $process = proc_open(self::php(__DIR__ . '/../vendor/bin/phpunit', '--no-configuration', self::readersTest()), [1 => ['pipe', 'w']], $pipes, self::$folder);
+        self::assertIsResource($process);
+        $printed = (string) stream_get_contents($pipes[1]);
+        self::assertSame(0, proc_close($process), $printed);
+        self::assertStringContainsString('OK (2 tests, 3 assertions)', $printed);
+    }
+
     public function test_phpstan_accepts_every_block(): void
     {
         $files = [];
         foreach (array_keys(self::blocks()) as $part) {
-            if ($part !== 'API key') {
+            if ($part === 'Test your code') {
+                $files[] = self::readersTest();
+            } elseif ($part !== 'API key') {
                 $files[] = self::program($part, $part === 'Check a webhook signature' ? self::RAW_BODY : '');
             }
         }

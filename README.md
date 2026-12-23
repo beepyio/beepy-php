@@ -126,6 +126,41 @@ try {
 }
 ```
 
+## Test your code
+
+Test your code with no network, no API key and no real wait. Give it `$fake->client` and say what the person answers.
+
+```php
+use Beepy\Beepy;
+use Beepy\Testing\FakeBeepy;
+
+function deploy(Beepy $beepy, string $version): bool
+{
+    $options = [['key' => 'approve', 'label' => 'Approve'], ['key' => 'deny', 'label' => 'Deny']];
+    $ask = ['title' => "Ship {$version}?", 'questions' => [['key' => 'confirm', 'options' => $options]]];
+    return $beepy->asks()->createAndWait($ask)->approved();
+}
+
+public function testApproved(): void
+{
+    $fake = new FakeBeepy();
+    $fake->approve();
+    $this->assertTrue(deploy($fake->client, 'v2.4.1'));
+    $this->assertSame('Ship v2.4.1?', $fake->sentAsks()[0]['title']);
+}
+
+public function testDenied(): void
+{
+    $fake = new FakeBeepy();
+    $fake->deny();
+    $this->assertFalse(deploy($fake->client, 'v2.4.1'));
+}
+```
+
+An ask without an answer in the script fails the test. There are also `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
+
+To try the real API, use a test key (`bpy_test_…`) with `test_outcome`.
+
 ## Versions and support
 
 PHP 8.3, 8.4, 8.5 and 8.6. An old version is dropped only in a minor release. While the version starts with 0, a minor release may also change a name; the changelog says when.
