@@ -154,10 +154,11 @@ public function testDenied(): void
     $fake = new FakeBeepy();
     $fake->deny();
     $this->assertFalse(deploy($fake->client, 'v2.4.1'));
+    $this->assertCount(1, $fake->sentAsks());
 }
 ```
 
-An ask without an answer in the script fails the test. A line of the script that no ask took is not reported, so check `$fake->sentAsks()` too. There are also `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
+An ask without an answer in the script fails the test. If your code catches that error, the last line of `testDenied` still reports it. A line of the script that no ask took is not reported, so check `$fake->sentAsks()` too. There are also `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
 
 To try the real API, use a test key (`bpy_test_…`) with `test_outcome`.
 

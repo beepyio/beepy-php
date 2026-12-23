@@ -252,13 +252,33 @@ final class ReadmeTest extends TestCase
         return $file;
     }
 
-    public function test_test_your_code(): void
+    /** @return array{int, string} The exit code of PHPUnit and what it prints. */
+    private static function runReadersTest(string $file): array
     {
-        $process = proc_open(self::php(__DIR__ . '/../vendor/bin/phpunit', '--no-configuration', self::readersTest()), [1 => ['pipe', 'w']], $pipes, self::$folder);
+        $process = proc_open(self::php(__DIR__ . '/../vendor/bin/phpunit', '--no-configuration', $file), [1 => ['pipe', 'w']], $pipes, self::$folder);
         self::assertIsResource($process);
         $printed = (string) stream_get_contents($pipes[1]);
-        self::assertSame(0, proc_close($process), $printed);
-        self::assertStringContainsString('OK (2 tests, 3 assertions)', $printed);
+
+        return [proc_close($process), $printed];
+    }
+
+    public function test_test_your_code(): void
+    {
+        [$exit, $printed] = self::runReadersTest(self::readersTest());
+        self::assertSame(0, $exit, $printed);
+        self::assertStringContainsString('OK (2 tests, 4 assertions)', $printed);
+    }
+
+    public function test_a_forgotten_answer_shows_although_the_code_catches_everything(): void
+    {
+        $file = self::readersTest();
+        $code = (string) file_get_contents($file);
+        $ask = 'return $beepy->asks()->createAndWait($ask)->approved();';
+        self::assertSame([1, 1], [substr_count($code, $ask), substr_count($code, "    \$fake->deny();\n")]);
+        file_put_contents($file, str_replace([$ask, "    \$fake->deny();\n"], ["try { {$ask} } catch (\Throwable) { return false; }", ''], $code));
+        [$exit, $printed] = self::runReadersTest($file);
+        self::assertNotSame(0, $exit, $printed);
+        self::assertStringContainsString('Nobody was told how to answer the ask "Ship v2.4.1?".', $printed);
     }
 
     public function test_phpstan_accepts_every_block(): void
