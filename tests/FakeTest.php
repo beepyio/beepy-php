@@ -72,8 +72,12 @@ final class FakeTest extends TestCase
             . '$beepy = new Beepy\Beepy("bpy_test_example", "http://127.0.0.1:1", maxTries: 1);'
             . 'try { $beepy->posts()->create(["title" => "Done"]); } catch (Beepy\Exception\NetworkException) { echo "tried "; }'
             . 'new Beepy\Webhook("whsec_ZXhhbXBsZQ==");'
-            . 'echo count(preg_grep("~/src/Testing/~", get_included_files()));';
-        self::assertSame('tried 0', shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($program)));
+            . 'echo count(preg_grep("~src.Testing.~", get_included_files()));';
+        // A list, not one line for a shell: escapeshellarg() takes the quotes out on Windows.
+        $process = proc_open([PHP_BINARY, '-r', $program], [1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        self::assertSame('tried 0', stream_get_contents($pipes[1]));
+        self::assertSame(0, proc_close($process));
     }
 
     /** @return iterable<string, array{\Closure(FakeBeepy): mixed}> */
