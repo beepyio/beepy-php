@@ -72,6 +72,8 @@ $result = $beepy->asks()->createAndWait([
 if ($result->approved()) { /* deploy */ }
 ```
 
+Asks need a paid plan (Pro or higher).
+
 `approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. Always call it, never `if ($result)`: PHP takes every object as true, even after a Deny. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. Wait for an answer in a script or a worker, not inside a web request.
 
 ## Report a run
