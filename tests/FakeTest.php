@@ -13,6 +13,7 @@ use Beepy\Exception\ConfigException;
 use Beepy\Exception\NetworkException;
 use Beepy\Exception\WebhookException;
 use Beepy\Internal\Answer;
+use Beepy\Internal\Clock;
 use Beepy\Internal\Network;
 use Beepy\Testing\FakeBeepy;
 use Beepy\Testing\SentRequest;
@@ -217,6 +218,26 @@ final class FakeTest extends TestCase
         $result = $fake->client->asks()->createAndWait(self::ASK, timeout: 86_400);
         self::assertLessThan(2, (hrtime(true) - $start) / 1e9);
         self::assertSame(['open', false, 'pending', 30], [$result->end, $result->approved(), $result->ask->status, $result->ask->retry_after_s]);
+    }
+
+    public function test_seconds_right_after_the_ask_are_the_time_limit_and_never_the_key(): void
+    {
+        foreach ([20, 90] as $seconds) {
+            $fake = new FakeBeepy();
+            $fake->noAnswer();
+            $fake->noAnswer();
+            $clock = (fn(): Clock => $this->http->clock)->call($fake->client);
+            foreach (range(1, 2) as $_) { // the same ask again, as the next deploy sends it
+                $start = $clock->now();
+                self::assertSame('open', WithoutStrictTypes::createAndWait($fake->client, self::ASK, $seconds)->end);
+                self::assertSame((float) $seconds, $clock->now() - $start);
+            }
+            $keys = array_map(static fn(SentRequest $sent): string => (string) $sent->idempotency_key, $fake->sent());
+            self::assertCount(2, array_unique($keys));
+            foreach ($keys as $key) {
+                self::assertMatchesRegularExpression('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $key);
+            }
+        }
     }
 
     /** @return iterable<string, array{float}> */

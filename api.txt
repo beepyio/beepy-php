@@ -267,7 +267,7 @@ Beepy\RawResponse->status: int
 Beepy\Resource\Asks
 Beepy\Resource\Asks->cancel(string $askId): Beepy\Model\Ask
 Beepy\Resource\Asks->create(array $ask, ?string $idempotencyKey = null): Beepy\Model\Ask
-Beepy\Resource\Asks->createAndWait(array $ask, ?string $idempotencyKey = null, float $timeout = 600.0): Beepy\WaitResult
+Beepy\Resource\Asks->createAndWait(array $ask, float $timeout = 600.0, ?string $idempotencyKey = null): Beepy\WaitResult
 Beepy\Resource\Asks->get(string $askId): Beepy\Model\Ask
 Beepy\Resource\Asks->list(array $filters = []): Page<Ask>
 Beepy\Resource\Asks->wait(string $askId): Beepy\Model\Ask

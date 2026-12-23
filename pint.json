@@ -8,5 +8,6 @@
         "phpdoc_align": false,
         "single_quote": true
     },
-    "exclude": ["vendor", ".kit"]
+    "exclude": ["vendor", ".kit"],
+    "notName": ["WithoutStrictTypes.php"]
 }

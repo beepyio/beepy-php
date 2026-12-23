@@ -33,6 +33,7 @@ final readonly class Asks
      *
      * @param  array<string, mixed>  $ask
      * @param  string|null  $idempotencyKey  The same key sends the same ask only once. Without one, every call sends.
+     *                                       A number is a key here too, never a time limit.
      */
     public function create(array $ask, ?string $idempotencyKey = null): Ask
     {
@@ -108,8 +109,9 @@ final readonly class Asks
      *
      * @param  array<string, mixed>  $ask  As for `create`.
      * @param  float  $timeout  The time limit of the wait, in seconds.
+     * @param  string|null  $idempotencyKey  As for `create`. Give it by its name: `idempotencyKey:`.
      */
-    public function createAndWait(array $ask, ?string $idempotencyKey = null, float $timeout = 600.0): WaitResult
+    public function createAndWait(array $ask, float $timeout = 600.0, ?string $idempotencyKey = null): WaitResult
     {
         Check::seconds('timeout', $timeout);
         $created = $this->create($ask, $idempotencyKey);
