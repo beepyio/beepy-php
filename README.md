@@ -10,21 +10,6 @@
   Send posts and asks to yourself and your team in the Beepy mobile app.
 </p>
 
-<!-- NOT RELEASED YET. At 0.1.0: delete from this line to the line "AT 0.1.0:", both included, and the closing mark after the links. -->
-<p align="center">
-  <a href="https://github.com/beepyio/beepy-php/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-545B65?style=flat-square&labelColor=13253D"></a>
-</p>
-
-<p align="center">
-  <a href="https://docs.beepy.io/api">API reference</a> ·
-  <a href="https://app.beepy.io">Web dashboard</a> ·
-  <a href="https://beepy.io/support">Support</a>
-</p>
-
-> **Not released yet.** The Beepy SDK for PHP is in development and there is no package to install. Until then, use the
-> [Beepy API](https://docs.beepy.io/api) directly.
-
-<!-- AT 0.1.0:
 <p align="center">
   <a href="https://packagist.org/packages/beepyio/beepy"><img alt="packagist version" src="https://img.shields.io/packagist/v/beepyio/beepy?label=packagist&color=264D83&style=flat-square&labelColor=13253D"></a>
   <a href="https://github.com/beepyio/beepy-php/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/beepyio/beepy-php/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -37,7 +22,6 @@
   <a href="https://app.beepy.io">Web dashboard</a> ·
   <a href="https://beepy.io/support">Support</a>
 </p>
--->
 
 <p align="center">
   <picture>
@@ -56,7 +40,7 @@ You need PHP 8.3 or newer and the **Beepy mobile app** on your phone. In a Larav
 
 ## API key
 
-Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Keep it in the environment variable `BEEPY_API_KEY`, never in code.
+Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Keep it in the environment variable `BEEPY_API_KEY`, never in code. To send an ask and wait for its answer, the key needs the permissions `asks:write` and `own:read`.
 
 ```php
 use Beepy\Beepy;
@@ -71,7 +55,7 @@ $beepy = Beepy::fromEnv();
 $post = $beepy->posts()->create(['title' => 'Deploy finished', 'text' => 'api v2.4.1 is live']);
 ```
 
-It reaches your Beepy workspace, not your own app's users. A key for several channels also needs the channel's ID. Array keys go to the API as you type them, so check their spelling.
+It reaches your Beepy workspace, not your own app's users. A key for several channels and no default channel also needs `channel_id`. Array keys go to the API as you type them, so check their spelling.
 
 ## Ask and wait for the answer
 
@@ -88,11 +72,11 @@ $result = $beepy->asks()->createAndWait([
 if ($result->approved()) { /* deploy */ }
 ```
 
-`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false.
+`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. Always call it, never `if ($result)`: PHP takes every object as true, even after a Deny. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. Wait for an answer in a script or a worker, not inside a web request.
 
 ## Report a run
 
-Report a job's progress, from start to end.
+Report a job's progress, from start to end. Use `$run->id`, as here: a key for several channels cannot use the `run_key` in its place.
 
 ```php
 $run = $beepy->runs()->start(['run_key' => 'backup:2026-12-22', 'title' => 'Nightly backup', 'step_count' => 3]);
@@ -102,7 +86,7 @@ $beepy->runs()->end($run->id, ['result' => 'succeeded']);
 
 ## Check a webhook signature
 
-Beepy signs every webhook event. Check the raw body before you parse it.
+Beepy signs every webhook event. Check the raw body before you parse it. An event can arrive more than once: skip a `webhook-id` you have already handled. `$rawBody` is what `file_get_contents('php://input')` returns.
 
 ```php
 $event = (new Webhook(getenv('BEEPY_WEBHOOK_SECRET')))->verify($rawBody, getallheaders());  // throws WebhookException
@@ -110,7 +94,7 @@ $event = (new Webhook(getenv('BEEPY_WEBHOOK_SECRET')))->verify($rawBody, getallh
 
 ## Errors and retries
 
-Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once.
+Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once. When the API sends no response, as after a timeout, the error is a `NetworkException`.
 
 ```php
 use Beepy\Exception\ApiException;
@@ -119,12 +103,48 @@ try {
     $beepy->posts()->create(['title' => 'Deploy finished']);
 } catch (ApiException $error) {
     if ($error->errorCode === 'validation_failed') {
-        print_r($error->problem->errors);
+        print_r($error->problem?->errors);
     } else {
         throw $error;
     }
 }
 ```
+
+## Test your code
+
+Test your code with no network, no API key and no real wait. Give it `$fake->client` and say what the person answers. Here with PHPUnit; the two `test…` methods go into your test class.
+
+```php
+use Beepy\Beepy;
+use Beepy\Testing\FakeBeepy;
+
+function deploy(Beepy $beepy, string $version): bool
+{
+    $options = [['key' => 'approve', 'label' => 'Approve'], ['key' => 'deny', 'label' => 'Deny']];
+    $ask = ['title' => "Ship {$version}?", 'questions' => [['key' => 'confirm', 'options' => $options]]];
+    return $beepy->asks()->createAndWait($ask)->approved();
+}
+
+public function testApproved(): void
+{
+    $fake = new FakeBeepy();
+    $fake->approve();
+    $this->assertTrue(deploy($fake->client, 'v2.4.1'));
+    $this->assertSame('Ship v2.4.1?', $fake->sentAsks()[0]['title']);
+}
+
+public function testDenied(): void
+{
+    $fake = new FakeBeepy();
+    $fake->deny();
+    $this->assertFalse(deploy($fake->client, 'v2.4.1'));
+    $this->assertCount(1, $fake->sentAsks());
+}
+```
+
+An ask without an answer in the script fails the test. If your code catches that error, the last line of `testDenied` still reports it. A line of the script that no ask took is not reported, so check `$fake->sentAsks()` too. There are also `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
+
+To try the real API, use a test key (`bpy_test_…`) with `test_outcome`.
 
 ## Versions and support
 
@@ -134,4 +154,4 @@ PHP 8.3, 8.4, 8.5 and 8.6. An old version is dropped only in a minor release. Wh
 - **Help:** [Beepy support](https://beepy.io/support) for your account or delivery; [issues](https://github.com/beepyio/beepy-php/issues) for a bug in this SDK.
 - **Security:** report problems privately, as [`SECURITY.md`](https://github.com/beepyio/beepy-php/blob/main/SECURITY.md) describes.
 - **Privacy and terms:** [Privacy Policy](https://beepy.io/privacy) · [Terms of Service](https://beepy.io/terms)
-- **License:** [MIT](https://github.com/beepyio/beepy-php/blob/main/LICENSE). The Beepy name and logos are trademarks of Joystery Ltd and are not covered by it. PHP logo by Colin Viebrock, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Not affiliated with Beepy.
+- **License:** [MIT](https://github.com/beepyio/beepy-php/blob/main/LICENSE). The Beepy name and logos are trademarks of Joystery Ltd and are not covered by it. PHP logo by Colin Viebrock, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Beepy is not affiliated with the PHP project.

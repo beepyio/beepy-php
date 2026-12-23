@@ -1,0 +1,329 @@
+Beepy\Beepy
+Beepy\Beepy->__construct(string $apiKey, string $baseUrl = 'https://api.beepy.io', float $timeout = 15.0, int $maxTries = 3, ?string $userAgent = null, ?callable $onRetry = null)
+Beepy\Beepy->asks(): Beepy\Resource\Asks
+Beepy\Beepy->channels(): Beepy\Resource\Channels
+Beepy\Beepy->key(): Beepy\Resource\Key
+Beepy\Beepy->posts(): Beepy\Resource\Posts
+Beepy\Beepy->request(string $method, string $path, array $query = [], mixed $json = null, ?string $idempotencyKey = null): Beepy\RawResponse
+Beepy\Beepy->runs(): Beepy\Resource\Runs
+Beepy\Beepy::fromEnv(): Beepy\Beepy
+Beepy\Exception\ApiException extends RuntimeException implements Beepy\Exception\BeepyException
+Beepy\Exception\ApiException->errorCode: string
+Beepy\Exception\ApiException->problem: ?Beepy\Model\Problem
+Beepy\Exception\ApiException->request_id: ?string
+Beepy\Exception\ApiException->retry_after_s: ?int
+Beepy\Exception\ApiException->status: int
+Beepy\Exception\BeepyException
+Beepy\Exception\ConfigException extends InvalidArgumentException implements Beepy\Exception\BeepyException
+Beepy\Exception\NetworkException extends RuntimeException implements Beepy\Exception\BeepyException
+Beepy\Exception\NetworkException->reason: string
+Beepy\Exception\NetworkException->url: string
+Beepy\Exception\WebhookException extends RuntimeException implements Beepy\Exception\BeepyException
+Beepy\Exception\WebhookException->reason: string
+Beepy\Model\AnswerValue
+Beepy\Model\AnswerValue->options: list<string>|null
+Beepy\Model\AnswerValue->text: ?string
+Beepy\Model\Ask
+Beepy\Model\Ask->answer: ?Beepy\Model\AskAnswer
+Beepy\Model\Ask->approved(string $question = 'confirm', string $option = 'approve'): bool
+Beepy\Model\Ask->callback_endpoint_id: ?string
+Beepy\Model\Ask->cancelled_at: ?string
+Beepy\Model\Ask->cancelled_by: ?string
+Beepy\Model\Ask->channel_id: ?string
+Beepy\Model\Ask->connection_id: ?string
+Beepy\Model\Ask->created_at: string
+Beepy\Model\Ask->dry_run: ?bool
+Beepy\Model\Ask->escalation: ?Beepy\Model\AskEscalation
+Beepy\Model\Ask->expires_at: string
+Beepy\Model\Ask->extra: array<string, mixed>
+Beepy\Model\Ask->id: string
+Beepy\Model\Ask->ignored_tags: list<IgnoredTag>|null
+Beepy\Model\Ask->kind: string
+Beepy\Model\Ask->metadata: array<string, mixed>|null
+Beepy\Model\Ask->post_id: string
+Beepy\Model\Ask->questions: list<AskQuestion>
+Beepy\Model\Ask->ref: ?string
+Beepy\Model\Ask->replayed: bool
+Beepy\Model\Ask->retry_after_s: ?int
+Beepy\Model\Ask->status: string
+Beepy\Model\Ask->tags: list<string>
+Beepy\Model\Ask->text: ?string
+Beepy\Model\Ask->title: string
+Beepy\Model\Ask->tone: string
+Beepy\Model\AskAnswer
+Beepy\Model\AskAnswer->answered_as: ?string
+Beepy\Model\AskAnswer->answered_at: string
+Beepy\Model\AskAnswer->answered_by: ?Beepy\Model\PersonName
+Beepy\Model\AskAnswer->answers: array<string, AnswerValue>
+Beepy\Model\AskAnswer->source: ?string
+Beepy\Model\AskEscalation
+Beepy\Model\AskEscalation->escalated_at: ?string
+Beepy\Model\AskEscalation->stand_in_notified_at: ?string
+Beepy\Model\AskEscalation->stand_in_skipped_reason: ?string
+Beepy\Model\AskEscalation->step: string
+Beepy\Model\AskOption
+Beepy\Model\AskOption->description: ?string
+Beepy\Model\AskOption->key: string
+Beepy\Model\AskOption->label: string
+Beepy\Model\AskOption->recommended: ?bool
+Beepy\Model\AskQuestion
+Beepy\Model\AskQuestion->allow_text: ?bool
+Beepy\Model\AskQuestion->key: string
+Beepy\Model\AskQuestion->multi: ?bool
+Beepy\Model\AskQuestion->options: list<AskOption>|null
+Beepy\Model\AskQuestion->text: ?string
+Beepy\Model\BodySummary
+Beepy\Model\BodySummary->bytes: int
+Beepy\Model\BodySummary->invalid: ?bool
+Beepy\Model\BodySummary->keys: ?int
+Beepy\Model\BodySummary->language: ?string
+Beepy\Model\BodySummary->lines: ?int
+Beepy\Model\BodySummary->rows: ?int
+Beepy\Model\BodySummary->type: string
+Beepy\Model\Channel
+Beepy\Model\Channel->code: string
+Beepy\Model\Channel->created_at: string
+Beepy\Model\Channel->description: ?string
+Beepy\Model\Channel->extra: array<string, mixed>
+Beepy\Model\Channel->id: string
+Beepy\Model\Channel->name: string
+Beepy\Model\Channel->paused: ?Beepy\Model\Pause
+Beepy\Model\Channel->recipients: string
+Beepy\Model\Channel->type: string
+Beepy\Model\FieldError
+Beepy\Model\FieldError->code: string
+Beepy\Model\FieldError->field: string
+Beepy\Model\FieldError->message: string
+Beepy\Model\IgnoredTag
+Beepy\Model\IgnoredTag->reason: string
+Beepy\Model\IgnoredTag->tag: ?string
+Beepy\Model\KeyApp
+Beepy\Model\KeyApp->id: string
+Beepy\Model\KeyApp->mode: string
+Beepy\Model\KeyApp->name: string
+Beepy\Model\KeyApp->status: string
+Beepy\Model\KeyChannel
+Beepy\Model\KeyChannel->id: string
+Beepy\Model\KeyChannel->name: string
+Beepy\Model\KeyInfo
+Beepy\Model\KeyInfo->app: ?Beepy\Model\KeyApp
+Beepy\Model\KeyInfo->channel_access: ?string
+Beepy\Model\KeyInfo->channels: list<KeyChannel>|null
+Beepy\Model\KeyInfo->default_channel: ?Beepy\Model\KeyChannel
+Beepy\Model\KeyInfo->expires_at: ?string
+Beepy\Model\KeyInfo->extra: array<string, mixed>
+Beepy\Model\KeyInfo->id: string
+Beepy\Model\KeyInfo->kind: string
+Beepy\Model\KeyInfo->last4: string
+Beepy\Model\KeyInfo->maker: ?Beepy\Model\KeyMaker
+Beepy\Model\KeyInfo->mode: ?string
+Beepy\Model\KeyInfo->name: string
+Beepy\Model\KeyInfo->origin: ?string
+Beepy\Model\KeyInfo->prefix: string
+Beepy\Model\KeyInfo->rate_limit_per_minute: ?int
+Beepy\Model\KeyInfo->reached_channels: list<KeyReachedChannel>|null
+Beepy\Model\KeyInfo->reached_count: ?int
+Beepy\Model\KeyInfo->scopes: list<string>
+Beepy\Model\KeyInfo->usage: list<UsageLine>|null
+Beepy\Model\KeyInfo->workspace: ?Beepy\Model\KeyWorkspace
+Beepy\Model\KeyMaker
+Beepy\Model\KeyMaker->email: ?string
+Beepy\Model\KeyMaker->id: string
+Beepy\Model\KeyMaker->name: ?string
+Beepy\Model\KeyReachedChannel
+Beepy\Model\KeyReachedChannel->default: bool
+Beepy\Model\KeyReachedChannel->id: string
+Beepy\Model\KeyReachedChannel->name: string
+Beepy\Model\KeyReachedChannel->recipients: string
+Beepy\Model\KeyWorkspace
+Beepy\Model\KeyWorkspace->id: string
+Beepy\Model\KeyWorkspace->name: string
+Beepy\Model\KeyWorkspace->plan_key: ?string
+Beepy\Model\Page
+Beepy\Model\Page->data: list<T>
+Beepy\Model\Page->extra: array<string, mixed>
+Beepy\Model\Page->next_cursor: ?string
+Beepy\Model\Pause
+Beepy\Model\Pause->at: string
+Beepy\Model\Pause->reason: string
+Beepy\Model\Pause->until: ?string
+Beepy\Model\PersonName
+Beepy\Model\PersonName->first_name: string
+Beepy\Model\PersonName->last_name: string
+Beepy\Model\PersonName->user_id: ?string
+Beepy\Model\Post
+Beepy\Model\Post->ask_id: ?string
+Beepy\Model\Post->body_summary: ?Beepy\Model\BodySummary
+Beepy\Model\Post->channel_id: ?string
+Beepy\Model\Post->collapse_key: ?string
+Beepy\Model\Post->connection_id: ?string
+Beepy\Model\Post->created_at: string
+Beepy\Model\Post->dry_run: ?bool
+Beepy\Model\Post->event: ?string
+Beepy\Model\Post->expires_at: string
+Beepy\Model\Post->extra: array<string, mixed>
+Beepy\Model\Post->id: string
+Beepy\Model\Post->is_test: ?bool
+Beepy\Model\Post->links: list<PostLink>
+Beepy\Model\Post->priority: string
+Beepy\Model\Post->resolved_at: ?string
+Beepy\Model\Post->resolved_by: ?Beepy\Model\Sender
+Beepy\Model\Post->revision: int
+Beepy\Model\Post->run_id: ?string
+Beepy\Model\Post->sender: Beepy\Model\Sender
+Beepy\Model\Post->status: string
+Beepy\Model\Post->tags: list<string>
+Beepy\Model\Post->text: ?string
+Beepy\Model\Post->title: string
+Beepy\Model\Post->tone: string
+Beepy\Model\Post->updated_at: string
+Beepy\Model\Post->url: ?string
+Beepy\Model\PostLink
+Beepy\Model\PostLink->file_name: ?string
+Beepy\Model\PostLink->host: string
+Beepy\Model\PostLink->kind: string
+Beepy\Model\PostLink->label: ?string
+Beepy\Model\PostLink->url: string
+Beepy\Model\PostWriteResult
+Beepy\Model\PostWriteResult->ask_id: ?string
+Beepy\Model\PostWriteResult->body_summary: ?Beepy\Model\BodySummary
+Beepy\Model\PostWriteResult->channel_id: ?string
+Beepy\Model\PostWriteResult->collapse_key: ?string
+Beepy\Model\PostWriteResult->connection_id: ?string
+Beepy\Model\PostWriteResult->created_at: string
+Beepy\Model\PostWriteResult->dry_run: ?bool
+Beepy\Model\PostWriteResult->event: ?string
+Beepy\Model\PostWriteResult->expires_at: string
+Beepy\Model\PostWriteResult->extra: array<string, mixed>
+Beepy\Model\PostWriteResult->id: string
+Beepy\Model\PostWriteResult->ignored_tags: list<IgnoredTag>
+Beepy\Model\PostWriteResult->is_test: ?bool
+Beepy\Model\PostWriteResult->links: list<PostLink>
+Beepy\Model\PostWriteResult->outcome: string
+Beepy\Model\PostWriteResult->priority: string
+Beepy\Model\PostWriteResult->priority_applied: ?string
+Beepy\Model\PostWriteResult->replayed: bool
+Beepy\Model\PostWriteResult->resolved_at: ?string
+Beepy\Model\PostWriteResult->resolved_by: ?Beepy\Model\Sender
+Beepy\Model\PostWriteResult->revision: int
+Beepy\Model\PostWriteResult->run_id: ?string
+Beepy\Model\PostWriteResult->sender: Beepy\Model\Sender
+Beepy\Model\PostWriteResult->status: string
+Beepy\Model\PostWriteResult->tags: list<string>
+Beepy\Model\PostWriteResult->text: ?string
+Beepy\Model\PostWriteResult->title: string
+Beepy\Model\PostWriteResult->tone: string
+Beepy\Model\PostWriteResult->updated_at: string
+Beepy\Model\PostWriteResult->url: ?string
+Beepy\Model\Problem
+Beepy\Model\Problem->ask: ?Beepy\Model\Ask
+Beepy\Model\Problem->code: string
+Beepy\Model\Problem->detail: ?string
+Beepy\Model\Problem->errors: list<FieldError>|null
+Beepy\Model\Problem->extra: array<string, mixed>
+Beepy\Model\Problem->limit: ?int
+Beepy\Model\Problem->limit_key: ?string
+Beepy\Model\Problem->request_id: string
+Beepy\Model\Problem->resets_at: ?string
+Beepy\Model\Problem->retry_after_s: ?int
+Beepy\Model\Problem->scope: ?string
+Beepy\Model\Problem->status: int
+Beepy\Model\Problem->surface: ?string
+Beepy\Model\Problem->title: string
+Beepy\Model\Problem->type: string
+Beepy\Model\Problem->used: ?int
+Beepy\Model\Run
+Beepy\Model\Run->channel_id: string
+Beepy\Model\Run->dry_run: ?bool
+Beepy\Model\Run->ended_at: ?string
+Beepy\Model\Run->extra: array<string, mixed>
+Beepy\Model\Run->id: string
+Beepy\Model\Run->last_update_at: ?string
+Beepy\Model\Run->post_id: string
+Beepy\Model\Run->progress: ?int
+Beepy\Model\Run->replayed: bool
+Beepy\Model\Run->result_text: ?string
+Beepy\Model\Run->run_key: string
+Beepy\Model\Run->seq: int
+Beepy\Model\Run->started_at: string
+Beepy\Model\Run->status: string
+Beepy\Model\Run->step_count: ?int
+Beepy\Model\Run->step_index: ?int
+Beepy\Model\Run->step_label: ?string
+Beepy\Model\Run->title: string
+Beepy\Model\Sender
+Beepy\Model\Sender->id: ?string
+Beepy\Model\Sender->name: string
+Beepy\Model\Sender->type: string
+Beepy\Model\UsageLine
+Beepy\Model\UsageLine->limit: ?int
+Beepy\Model\UsageLine->limit_key: string
+Beepy\Model\UsageLine->resets_at: ?string
+Beepy\Model\UsageLine->used: int
+Beepy\RawResponse
+Beepy\RawResponse->headers: array<string, string>
+Beepy\RawResponse->json: mixed
+Beepy\RawResponse->status: int
+Beepy\Resource\Asks
+Beepy\Resource\Asks->cancel(string $askId): Beepy\Model\Ask
+Beepy\Resource\Asks->create(array $ask, ?string $idempotencyKey = null): Beepy\Model\Ask
+Beepy\Resource\Asks->createAndWait(array $ask, float $timeout = 600.0, ?string $idempotencyKey = null): Beepy\WaitResult
+Beepy\Resource\Asks->get(string $askId): Beepy\Model\Ask
+Beepy\Resource\Asks->list(array $filters = []): Page<Ask>
+Beepy\Resource\Asks->wait(string $askId): Beepy\Model\Ask
+Beepy\Resource\Asks->waitForAnswer(Beepy\Model\Ask|string $ask, float $timeout = 600.0): Beepy\WaitResult
+Beepy\Resource\Channels
+Beepy\Resource\Channels->get(string $channelId): Beepy\Model\Channel
+Beepy\Resource\Channels->list(array $filters = []): Page<Channel>
+Beepy\Resource\Key
+Beepy\Resource\Key->get(): Beepy\Model\KeyInfo
+Beepy\Resource\Key->revoke(): void
+Beepy\Resource\Posts
+Beepy\Resource\Posts->create(array $post, ?string $idempotencyKey = null): Beepy\Model\PostWriteResult
+Beepy\Resource\Posts->get(string $postId): Beepy\Model\Post
+Beepy\Resource\Posts->list(array $filters = []): Page<Post>
+Beepy\Resource\Posts->resolve(string $postId): Beepy\Model\Post
+Beepy\Resource\Posts->retract(string $postId): void
+Beepy\Resource\Runs
+Beepy\Resource\Runs->end(string $run, array $end, ?string $idempotencyKey = null): Beepy\Model\Run
+Beepy\Resource\Runs->get(string $run): Beepy\Model\Run
+Beepy\Resource\Runs->heartbeat(string $run): void
+Beepy\Resource\Runs->start(array $run, ?string $idempotencyKey = null): Beepy\Model\Run
+Beepy\Resource\Runs->update(string $run, array $update): void
+Beepy\Testing\FakeBeepy
+Beepy\Testing\FakeBeepy->__construct()
+Beepy\Testing\FakeBeepy->answer(array $answers): void
+Beepy\Testing\FakeBeepy->approve(): void
+Beepy\Testing\FakeBeepy->client: Beepy\Beepy
+Beepy\Testing\FakeBeepy->deny(): void
+Beepy\Testing\FakeBeepy->expire(): void
+Beepy\Testing\FakeBeepy->fail(int $status, string $code): void
+Beepy\Testing\FakeBeepy->noAnswer(): void
+Beepy\Testing\FakeBeepy->noNetwork(): void
+Beepy\Testing\FakeBeepy->sent(): list<SentRequest>
+Beepy\Testing\FakeBeepy->sentAsks(): list<array<string, mixed>>
+Beepy\Testing\FakeBeepy->sentPosts(): list<array<string, mixed>>
+Beepy\Testing\SentRequest
+Beepy\Testing\SentRequest->idempotency_key: ?string
+Beepy\Testing\SentRequest->json: mixed
+Beepy\Testing\SentRequest->method: string
+Beepy\Testing\SentRequest->path: string
+Beepy\Testing\SignedEvent
+Beepy\Testing\SignedEvent->__construct(string|false $secret, string $type, array $data)
+Beepy\Testing\SignedEvent->headers: array<string, string>
+Beepy\Testing\SignedEvent->payload: string
+Beepy\WaitResult
+Beepy\WaitResult->approved(string $question = 'confirm', string $option = 'approve'): bool
+Beepy\WaitResult->ask: Beepy\Model\Ask
+Beepy\WaitResult->end: string
+Beepy\WaitResult->replayed: bool
+Beepy\Webhook
+Beepy\Webhook->__construct(string|false $secret, float $tolerance = 300.0)
+Beepy\Webhook->verify(string $payload, array $headers): Beepy\WebhookEvent
+Beepy\WebhookEvent
+Beepy\WebhookEvent->ask: ?Beepy\Model\Ask
+Beepy\WebhookEvent->data: array<string, mixed>
+Beepy\WebhookEvent->id: string
+Beepy\WebhookEvent->run: ?Beepy\Model\Run
+Beepy\WebhookEvent->timestamp: string
+Beepy\WebhookEvent->type: string
