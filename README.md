@@ -56,7 +56,7 @@ You need PHP 8.3 or newer and the **Beepy mobile app** on your phone. In a Larav
 
 ## API key
 
-Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Keep it in the environment variable `BEEPY_API_KEY`, never in code. To wait for an answer, it needs the permission `own:read` besides `asks:write`.
+Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Keep it in the environment variable `BEEPY_API_KEY`, never in code. To send an ask and wait for its answer, the key needs the permissions `asks:write` and `own:read`.
 
 ```php
 use Beepy\Beepy;
@@ -71,7 +71,7 @@ $beepy = Beepy::fromEnv();
 $post = $beepy->posts()->create(['title' => 'Deploy finished', 'text' => 'api v2.4.1 is live']);
 ```
 
-It reaches your Beepy workspace, not your own app's users. A key for several channels also needs the channel's ID. Array keys go to the API as you type them, so check their spelling.
+It reaches your Beepy workspace, not your own app's users. A key for several channels and no default channel also needs `channel_id`. Array keys go to the API as you type them, so check their spelling.
 
 ## Ask and wait for the answer
 
@@ -88,11 +88,11 @@ $result = $beepy->asks()->createAndWait([
 if ($result->approved()) { /* deploy */ }
 ```
 
-`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. Always ask it, never `if ($result)`: PHP takes every object as true, even after a Deny. An answer by a stand-in and the answer to a test key count too; `answered_as` and `source` in `$result->ask->answer` tell them apart.
+`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. Always call it, never `if ($result)`: PHP takes every object as true, even after a Deny. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. Wait for an answer in a script or a worker, not inside a web request.
 
 ## Report a run
 
-Report a job's progress, from start to end. With a key for several channels, go on with `$run->id`: the `run_key` works only with a key for one channel.
+Report a job's progress, from start to end. Use `$run->id`, as here: a key for several channels cannot use the `run_key` in its place.
 
 ```php
 $run = $beepy->runs()->start(['run_key' => 'backup:2026-12-22', 'title' => 'Nightly backup', 'step_count' => 3]);
@@ -102,7 +102,7 @@ $beepy->runs()->end($run->id, ['result' => 'succeeded']);
 
 ## Check a webhook signature
 
-Beepy signs every webhook event. Check the raw body before you parse it. An event can arrive more than once: skip a `webhook-id` you have already handled.
+Beepy signs every webhook event. Check the raw body before you parse it. An event can arrive more than once: skip a `webhook-id` you have already handled. `$rawBody` is what `file_get_contents('php://input')` returns.
 
 ```php
 $event = (new Webhook(getenv('BEEPY_WEBHOOK_SECRET')))->verify($rawBody, getallheaders());  // throws WebhookException
@@ -110,7 +110,7 @@ $event = (new Webhook(getenv('BEEPY_WEBHOOK_SECRET')))->verify($rawBody, getallh
 
 ## Errors and retries
 
-Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once. When no answer comes, as after a time-out, the error is a `NetworkException`.
+Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once. When the API sends no response, as after a timeout, the error is a `NetworkException`.
 
 ```php
 use Beepy\Exception\ApiException;
@@ -128,7 +128,7 @@ try {
 
 ## Test your code
 
-Test your code with no network, no API key and no real wait. Give it `$fake->client` and say what the person answers.
+Test your code with no network, no API key and no real wait. Give it `$fake->client` and say what the person answers. Here with PHPUnit; the two `test…` methods go into your test class.
 
 ```php
 use Beepy\Beepy;
@@ -169,4 +169,4 @@ PHP 8.3, 8.4, 8.5 and 8.6. An old version is dropped only in a minor release. Wh
 - **Help:** [Beepy support](https://beepy.io/support) for your account or delivery; [issues](https://github.com/beepyio/beepy-php/issues) for a bug in this SDK.
 - **Security:** report problems privately, as [`SECURITY.md`](https://github.com/beepyio/beepy-php/blob/main/SECURITY.md) describes.
 - **Privacy and terms:** [Privacy Policy](https://beepy.io/privacy) · [Terms of Service](https://beepy.io/terms)
-- **License:** [MIT](https://github.com/beepyio/beepy-php/blob/main/LICENSE). The Beepy name and logos are trademarks of Joystery Ltd and are not covered by it. PHP logo by Colin Viebrock, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Not affiliated with Beepy.
+- **License:** [MIT](https://github.com/beepyio/beepy-php/blob/main/LICENSE). The Beepy name and logos are trademarks of Joystery Ltd and are not covered by it. PHP logo by Colin Viebrock, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Beepy is not affiliated with the PHP project.
