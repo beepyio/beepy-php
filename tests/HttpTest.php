@@ -325,7 +325,7 @@ final class HttpTest extends TestCase
 
     public function test_a_body_is_written_as_the_caller_meant_it(): void
     {
-        $server = new Server(["HTTP/1.1 201 Created\r\n", 100, "Content-Length: 2\r\n\r\n{}"]);
+        $server = new Server(["HTTP/1.1 201 Created\r\n", 100, "Content-Length: 11\r\n\r\n{\"id\": \"a\"}"]);
         $posts = (new Beepy(self::KEY, "http://{$server->host}"))->posts();
         $posts->create([]);
         $posts->create(['title' => 'Ä/ß', 'body' => ['ratio' => 1.0, 'list' => [], 'map' => new \stdClass()]]);
