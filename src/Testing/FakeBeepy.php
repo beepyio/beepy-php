@@ -16,6 +16,11 @@ use Beepy\Beepy;
  * of `approve`, `deny`, `answer`, `expire` and `noAnswer` is for one ask, in the order they are sent. Then look at what was
  * sent. Posts and runs need no line.
  *
+ * A line that no ask took is not reported. Look at `sentAsks` too, so that code which sends no ask fails the test.
+ *
+ * The fake does not check what the API checks. Only an ask without a title or without questions is an error here too, an
+ * `ApiException` with another code than the real one.
+ *
  * When a line is wrong or missing, the call throws an `\AssertionError`, and so does every later use of the fake. Make a new
  * fake for each test.
  */

@@ -33,6 +33,9 @@ final class FakeApi implements Clock, Network
 
     private const int PAUSE_S = 30;
 
+    /** How many wait calls for one ask take no time. */
+    private const int SHORT_WAITS = 10;
+
     private const array SENDER = ['type' => 'api_key', 'name' => 'Test'];
 
     private const array NO_LONGER_PENDING = ['retry_after_s' => null];
@@ -58,6 +61,9 @@ final class FakeApi implements Clock, Network
     private bool $hasPaused = false;
 
     private int $count = 0;
+
+    /** @var array<string, int> How many wait calls each ask got. */
+    private array $waits = [];
 
     /** @var list<\Closure(Fields): Fields> What an ask reads as, for each ask line that no ask has taken yet. */
     private array $askLines = [];
@@ -175,6 +181,9 @@ final class FakeApi implements Clock, Network
         $parts = array_map(rawurldecode(...), explode('/', $target));
         $id = $parts[3] ?? '';
         $call = str_contains($target, '?') ? '' : $method . ' ' . implode('/', [$parts[2] ?? '', ...($id === '' ? [] : ['*']), ...array_slice($parts, 4)]);
+        if ($call === 'GET asks/*/wait') {
+            $this->hold($id);
+        }
         $isAskRead = $call === 'GET asks/*' || $call === 'GET asks/*/wait';
         if ($this->failure !== null && $this->askLines === [] && ! ($isAskRead && ($this->asks[$id]['hasLine'] ?? false))) {
             return ($this->failure)();
@@ -198,6 +207,19 @@ final class FakeApi implements Clock, Network
 
         return $found ?? $this->mistake("The fake has no answer for {$method} {$target}. It knows posts, asks and runs that this test made with it. "
             . 'For anything else give your code a normal client whose baseUrl is a server of your own.');
+    }
+
+    /**
+     * The API holds a wait call open, so time passes in it. Here the first ones for an ask take none. Then each takes twice
+     * as long as the one before, so that a wait of any length ends after a few of them.
+     */
+    private function hold(string $id): void
+    {
+        $this->waits[$id] = ($this->waits[$id] ?? 0) + 1;
+        $more = $this->waits[$id] - self::SHORT_WAITS;
+        if ($more > 0) {
+            $this->now += self::PAUSE_S * 2.0 ** $more;
+        }
     }
 
     /** @param \Closure(Fields): Fields $reads */

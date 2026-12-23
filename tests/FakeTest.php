@@ -145,7 +145,9 @@ final class FakeTest extends TestCase
 
                 public function exchange(string $method, string $target, array $headers, ?string $body, float $timeout): Answer
                 {
-                    $this->tries++;
+                    if (++$this->tries > 5000) {
+                        throw new \AssertionError('it goes on and on'); // no error of the SDK, so it ends every wait
+                    }
 
                     return $this->network->exchange($method, $target, $headers, $body, $timeout);
                 }
@@ -217,6 +219,46 @@ final class FakeTest extends TestCase
         self::assertSame(['open', false, 'pending', 30], [$result->end, $result->approved(), $result->ask->status, $result->ask->retry_after_s]);
     }
 
+    /** @return iterable<string, array{float}> */
+    public static function longTimes(): iterable
+    {
+        yield 'a year' => [365 * 86_400.0];
+        yield 'an age' => [1e18];
+        yield 'the longest there is' => [PHP_FLOAT_MAX];
+    }
+
+    #[DataProvider('longTimes')]
+    public function test_the_longest_wait_ends_too(float $timeout): void
+    {
+        $fake = new FakeBeepy();
+        $fake->noAnswer();
+        $fake->approve();
+        self::counted($fake);
+        $asks = $fake->client->asks();
+        $ask = $asks->create(self::ASK);
+        foreach (range(1, 2) as $_) { // the second starts late in the time of the fake
+            $result = $asks->waitForAnswer($ask, timeout: $timeout);
+            self::assertSame(['open', 'pending', 30], [$result->end, $result->ask->status, $result->ask->retry_after_s]);
+        }
+        self::assertTrue($asks->createAndWait(self::ASK)->approved());
+    }
+
+    #[DataProvider('longTimes')]
+    public function test_the_longest_wait_that_only_fails_ends_too(float $timeout): void
+    {
+        foreach ([[static fn(FakeBeepy $fake) => $fake->fail(503, 'service_unavailable'), ApiException::class], [static fn(FakeBeepy $fake) => $fake->noNetwork(), NetworkException::class]] as [$line, $error]) {
+            $fake = new FakeBeepy();
+            $line($fake);
+            self::counted($fake);
+            try {
+                $fake->client->asks()->waitForAnswer(self::UNKNOWN, timeout: $timeout);
+                self::fail('it did not fail');
+            } catch (ApiException|NetworkException $caught) {
+                self::assertInstanceOf($error, $caught);
+            }
+        }
+    }
+
     /** @return iterable<string, array{\Closure(FakeBeepy): mixed, string, string, bool}> */
     public static function askLines(): iterable
     {
@@ -260,6 +302,20 @@ final class FakeTest extends TestCase
         self::assertSame([], $ask->extra, 'what the API does not send back');
         self::assertNotSame('', $ask->post_id);
         self::assertSame('other', $fake->client->asks()->create([...self::ASK, 'kind' => null])->kind);
+    }
+
+    public function test_an_ask_without_a_title_or_questions_is_an_error(): void
+    {
+        foreach (['title', 'questions'] as $name) {
+            $fake = new FakeBeepy();
+            try {
+                $fake->client->asks()->create(array_diff_key(self::ASK, [$name => true]));
+                self::fail("an ask without {$name} was taken");
+            } catch (ApiException $error) {
+                self::assertSame('http_201', $error->errorCode);
+            }
+            self::assertCount(1, $fake->sentAsks());
+        }
     }
 
     public function test_a_question_key_may_be_a_number(): void
