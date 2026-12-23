@@ -24,6 +24,11 @@ final class CallTest extends TestCase
 
     private const string APPROVED = '"status": "answered", "answer": {"answers": {"confirm": {"options": ["approve"]}}}';
 
+    private const array ASK = ['title' => 'Ship?', 'questions' => [['key' => 'confirm']]];
+
+    /** How the API gives that ask back. */
+    private const string SENT = '"title": "Ship?", "questions": [{"key": "confirm"}]';
+
     private static function client(Server $server): Beepy
     {
         return new Beepy('bpy_test_example', "http://{$server->host}");
@@ -95,10 +100,10 @@ final class CallTest extends TestCase
         // The create says "pending", and every call after it answers for another ask.
         $server = new Server(
             Server::answer('{"id": "other", ' . self::APPROVED . '}'),
-            first: Server::answer('{"id": "' . self::ID . '", "status": "pending"}', '201 Created'),
+            first: Server::answer('{"id": "' . self::ID . '", ' . self::SENT . ', "status": "pending"}', '201 Created'),
         );
         try {
-            self::client($server)->asks()->createAndWait(['title' => 'Ship?']);
+            self::client($server)->asks()->createAndWait(self::ASK);
             self::fail('another ask was taken');
         } catch (ApiException $error) {
             self::assertSame('http_200', $error->errorCode);
@@ -122,9 +127,9 @@ final class CallTest extends TestCase
     {
         foreach (['"status": "pending"', '"id": null, "status": "pending"', '"id": "", ' . self::APPROVED, self::APPROVED] as $fields) {
             foreach (['create', 'createAndWait'] as $method) {
-                $server = new Server(Server::answer("{{$fields}}", '201 Created'));
+                $server = new Server(Server::answer('{' . self::SENT . ", {$fields}}", '201 Created'));
                 try {
-                    self::client($server)->asks()->{$method}(['title' => 'Ship?']);
+                    self::client($server)->asks()->{$method}(self::ASK);
                     self::fail('it was taken');
                 } catch (ApiException $error) {
                     self::assertSame('http_201', $error->errorCode);
@@ -164,12 +169,12 @@ final class CallTest extends TestCase
     public function test_a_status_that_is_new_is_never_an_approval(): void
     {
         foreach (['delegated', 'Answered', 'answered ', 'approved', ''] as $status) {
-            $body = '{"id": "' . self::ID . '", "status": "' . $status . '", "answer": {"answers": {"confirm": {"options": ["approve"]}}}}';
+            $body = '{"id": "' . self::ID . '", ' . self::SENT . ', "status": "' . $status . '", "answer": {"answers": {"confirm": {"options": ["approve"]}}}}';
             $server = new Server(Server::answer($body));
             $beepy = self::client($server);
             $ask = $beepy->asks()->get(self::ID);
             self::assertFalse($ask->approved());
-            foreach ([$beepy->asks()->waitForAnswer($ask), $beepy->asks()->waitForAnswer(self::ID), $beepy->asks()->createAndWait(['title' => 'Ship?'])] as $result) {
+            foreach ([$beepy->asks()->waitForAnswer($ask), $beepy->asks()->waitForAnswer(self::ID), $beepy->asks()->createAndWait(self::ASK)] as $result) {
                 self::assertSame($status, $result->end);
                 self::assertFalse($result->approved());
             }
@@ -185,7 +190,7 @@ final class CallTest extends TestCase
     public function test_replayed_tells_of_an_earlier_call_only(): void
     {
         $replayed = static function (string $status, \Closure $call): bool {
-            $server = new Server(Server::answer('{"id": "a", "status": "answered"}', $status, 'Idempotent-Replayed: true'));
+            $server = new Server(Server::answer('{"id": "a", ' . self::SENT . ', "status": "answered"}', $status, 'Idempotent-Replayed: true'));
             $result = $call(self::client($server));
             self::assertTrue($result instanceof PostWriteResult || $result instanceof Ask || $result instanceof WaitResult || $result instanceof Run);
 
@@ -193,8 +198,8 @@ final class CallTest extends TestCase
         };
         $calls = [
             static fn(Beepy $beepy, ?string $key) => $beepy->posts()->create(['title' => 'Done'], idempotencyKey: $key),
-            static fn(Beepy $beepy, ?string $key) => $beepy->asks()->create(['title' => 'Ship?'], idempotencyKey: $key),
-            static fn(Beepy $beepy, ?string $key) => $beepy->asks()->createAndWait(['title' => 'Ship?'], idempotencyKey: $key),
+            static fn(Beepy $beepy, ?string $key) => $beepy->asks()->create(self::ASK, idempotencyKey: $key),
+            static fn(Beepy $beepy, ?string $key) => $beepy->asks()->createAndWait(self::ASK, idempotencyKey: $key),
             static fn(Beepy $beepy, ?string $key) => $beepy->runs()->start(['run_key' => 'a', 'title' => 'Backup'], idempotencyKey: $key),
             static fn(Beepy $beepy, ?string $key) => $beepy->runs()->end('a', ['result' => 'succeeded'], idempotencyKey: $key),
         ];

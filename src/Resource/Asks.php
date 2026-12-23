@@ -10,6 +10,7 @@ namespace Beepy\Resource;
 use Beepy\Internal\Check;
 use Beepy\Internal\Http;
 use Beepy\Internal\Json;
+use Beepy\Internal\SentAsk;
 use Beepy\Internal\Wait;
 use Beepy\Model\Ask;
 use Beepy\Model\Page;
@@ -28,19 +29,22 @@ final readonly class Asks
      * `priority`, `kind`, `expires_in`, `ref`, `metadata`, `callback_endpoint_id`, `test_outcome`, `url`, `event`, `tags`,
      * `tone`, `body`, `body_type` and `language` are optional.
      *
+     * When another ask comes back than the one that was sent, that is an `ApiException`.
+     *
      * @param  array<string, mixed>  $ask
      * @param  string|null  $idempotencyKey  The same key sends the same ask only once. Without one, every call sends.
      */
     public function create(array $ask, ?string $idempotencyKey = null): Ask
     {
+        $body = Json::write((object) $ask);
         $answer = $this->http->call(
             'POST',
             '/v1/asks',
-            body: Json::write((object) $ask),
+            body: $body,
             idempotencyKey: Check::idempotencyKey($idempotencyKey),
         );
 
-        return $answer->written(Ask::class, $answer->isReplayed($idempotencyKey));
+        return $answer->newAsk(new SentAsk($body), $answer->isReplayed($idempotencyKey));
     }
 
     /** One ask, with its answer once there is one. */

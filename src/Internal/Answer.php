@@ -116,6 +116,14 @@ final readonly class Answer
         return $written->id !== '' ? $written : throw $this->unreadable();
     }
 
+    /** The ask that a call made. The answer to another ask must never count for it, so another one is refused. */
+    public function newAsk(SentAsk $sent, bool $replayed): Ask
+    {
+        $ask = $this->written(Ask::class, $replayed);
+
+        return $sent->is($ask) ? $ask : throw $this->unreadable();
+    }
+
     private function sameAsk(string $askId, Ask $ask): Ask
     {
         return strcasecmp($ask->id, $askId) === 0 ? $ask : throw $this->unreadable();
