@@ -5,6 +5,11 @@
     "license": "MIT",
     "keywords": ["beepy", "notifications", "push", "approval", "webhook", "sdk"],
     "homepage": "https://beepy.io",
+    "authors": [
+        {
+            "name": "Joystery Ltd"
+        }
+    ],
     "support": {
         "docs": "https://docs.beepy.io/sdks/php",
         "issues": "https://github.com/beepyio/beepy-php/issues",
