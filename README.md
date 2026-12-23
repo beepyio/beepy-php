@@ -157,7 +157,7 @@ public function testDenied(): void
 }
 ```
 
-An ask without an answer in the script fails the test. There are also `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
+An ask without an answer in the script fails the test. A line of the script that no ask took is not reported, so check `$fake->sentAsks()` too. There are also `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
 
 To try the real API, use a test key (`bpy_test_…`) with `test_outcome`.
 
