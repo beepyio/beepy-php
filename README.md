@@ -55,7 +55,7 @@ $beepy = Beepy::fromEnv();
 $post = $beepy->posts()->create(['title' => 'Deploy finished', 'text' => 'api v2.4.1 is live']);
 ```
 
-It reaches your Beepy workspace, not your own app's users. A key for several channels and no default channel also needs `channel_id`. Array keys go to the API as you type them, so check their spelling.
+It reaches your Beepy workspace, not your own app's users. To reach your app's own users, with their consent, there is [Beepy Connect](https://docs.beepy.io/connect). A key for several channels and no default channel also needs `channel_id`. Array keys go to the API as you type them, so check their spelling.
 
 ## Ask and wait for the answer
 
