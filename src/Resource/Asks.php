@@ -37,7 +37,7 @@ final readonly class Asks
      */
     public function create(array $ask, ?string $idempotencyKey = null): Ask
     {
-        $body = Json::write((object) $ask);
+        $body = Json::write((object) self::withLists($ask));
         $answer = $this->http->call(
             'POST',
             '/v1/asks',
@@ -82,7 +82,8 @@ final readonly class Asks
     }
 
     /**
-     * Waits until the ask is answered, expired or cancelled, or until the time is up.
+     * Waits until the ask is answered, expired or cancelled, or until the time is up. When it is, the ask is read once
+     * more, which may take up to 10 seconds.
      *
      * @param  Ask|string  $ask  The ask or its ID.
      * @param  float  $timeout  The time limit of the whole wait, in seconds.
@@ -108,7 +109,7 @@ final readonly class Asks
      * that case, call `create` and then `waitForAnswer`.
      *
      * @param  array<string, mixed>  $ask  As for `create`.
-     * @param  float  $timeout  The time limit of the wait, in seconds.
+     * @param  float  $timeout  The time limit of the wait, in seconds, as for `waitForAnswer`. It starts once the ask was sent.
      * @param  string|null  $idempotencyKey  As for `create`. Give it by its name: `idempotencyKey:`.
      */
     public function createAndWait(array $ask, float $timeout = 600.0, ?string $idempotencyKey = null): WaitResult
@@ -120,6 +121,23 @@ final readonly class Asks
         }
 
         return $this->untilAnswered($created->id, $timeout, $created->replayed);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $ask
+     * @return array<array-key, mixed>
+     */
+    private static function withLists(array $ask): array
+    {
+        $ask = Json::withLists($ask, 'tags', 'questions');
+        if (is_array($ask['questions'] ?? null)) {
+            $ask['questions'] = array_map(
+                static fn(mixed $question): mixed => is_array($question) ? Json::withLists($question, 'options') : $question,
+                $ask['questions'],
+            );
+        }
+
+        return $ask;
     }
 
     private function untilAnswered(string $askId, float $timeout, bool $replayed): WaitResult

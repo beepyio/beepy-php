@@ -41,7 +41,7 @@ final readonly class Posts
         $answer = $this->http->call(
             'POST',
             '/v1/posts',
-            body: Json::write((object) $post),
+            body: Json::write((object) Json::withLists($post, 'tags', 'links')),
             idempotencyKey: Check::idempotencyKey($idempotencyKey),
         );
 

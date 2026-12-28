@@ -27,6 +27,32 @@ final class Json
     }
 
     /**
+     * The fields of a request, of which these are lists.
+     *
+     * @param  array<array-key, mixed>  $fields
+     * @return array<array-key, mixed>
+     */
+    public static function withLists(array $fields, string ...$names): array
+    {
+        foreach ($names as $name) {
+            if (isset($fields[$name])) {
+                $fields[$name] = self::listAgain($fields[$name]);
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * A list again of an array that has only lost some of its entries, as `array_filter()` leaves it. PHP would write that as
+     * an object, and the API takes none for a list. Anything else stays as it is.
+     */
+    private static function listAgain(mixed $value): mixed
+    {
+        return is_array($value) && array_filter(array_keys($value), is_string(...)) === [] ? array_values($value) : $value;
+    }
+
+    /**
      * What a JSON text holds. Objects stay objects here, so that `{}` and `[]` can be told apart.
      *
      * @throws \JsonException
