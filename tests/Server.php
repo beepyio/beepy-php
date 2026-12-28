@@ -24,8 +24,9 @@ final class Server
      * @param  bool  $read  Whether the request is read before the answer.
      * @param  string|null  $certificate  A file with a certificate and its key, to speak TLS.
      * @param  string|null  $first  What the first connection gets instead.
+     * @param  bool  $hold  Whether a connection stays open and silent after its answer, as when the way to the server broke.
      */
-    public function __construct(string|array $answer, bool $read = true, ?string $certificate = null, ?string $first = null)
+    public function __construct(string|array $answer, bool $read = true, ?string $certificate = null, ?string $first = null, bool $hold = false)
     {
         $this->log = (string) tempnam(sys_get_temp_dir(), 'beepy');
         $steps = array_map(
@@ -36,7 +37,7 @@ final class Server
             },
             (array) $answer,
         );
-        $play = json_encode(['steps' => $steps, 'read' => $read, 'certificate' => $certificate, 'log' => $this->log, 'first' => $first === null ? null : base64_encode($first)], JSON_THROW_ON_ERROR);
+        $play = json_encode(['steps' => $steps, 'read' => $read, 'certificate' => $certificate, 'log' => $this->log, 'first' => $first === null ? null : base64_encode($first), 'hold' => $hold], JSON_THROW_ON_ERROR);
         $process = proc_open([PHP_BINARY, __DIR__ . '/play.php', $play], [1 => ['pipe', 'w']], $pipes);
         if ($process === false) {
             throw new \RuntimeException('the server did not start');
