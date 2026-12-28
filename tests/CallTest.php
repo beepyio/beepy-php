@@ -13,6 +13,7 @@ use Beepy\Exception\NetworkException;
 use Beepy\Model\Ask;
 use Beepy\Model\PostWriteResult;
 use Beepy\Model\Run;
+use Beepy\Testing\FakeBeepy;
 use Beepy\WaitResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -238,6 +239,47 @@ final class CallTest extends TestCase
             self::assertSame('timeout', $error->reason);
         }
         self::assertLessThan(1.5, microtime(true) - $began);
+    }
+
+    public function test_a_list_with_gaps_is_sent_as_a_list(): void
+    {
+        // array_filter() keeps the keys, and PHP writes an array with a missing key as an object, which is no list to the API.
+        $gaps = static fn(mixed ...$items): array => array_filter([null, $items[0], null, ...array_slice($items, 1)]);
+        $options = [['key' => 'approve', 'label' => 'Approve'], ['key' => 'deny', 'label' => 'Deny']];
+        $links = [['url' => 'https://example.com/a'], ['url' => 'https://example.com/b']];
+        $fake = new FakeBeepy();
+        $fake->approve();
+
+        $fake->client->posts()->create(['title' => 'Deployed', 'tags' => $gaps('api', 'live'), 'links' => $gaps(...$links)]);
+        $result = $fake->client->asks()->createAndWait([
+            'title' => 'Ship it?',
+            'tags' => $gaps('api', 'live'),
+            'questions' => $gaps(['key' => 'confirm', 'options' => $gaps(...$options)]),
+        ]);
+
+        self::assertTrue($result->approved());
+        self::assertSame(['title' => 'Deployed', 'tags' => ['api', 'live'], 'links' => $links], $fake->sentPosts()[0]);
+        $questions = [['key' => 'confirm', 'options' => $options]];
+        self::assertSame(['title' => 'Ship it?', 'tags' => ['api', 'live'], 'questions' => $questions], $fake->sentAsks()[0]);
+    }
+
+    public function test_only_the_lists_of_the_api_are_mended(): void
+    {
+        $sent = ['title' => 'Deployed', 'tags' => ['env' => 'live'], 'links' => null, 'body' => [1 => 'a', 5 => 'b']];
+        $ask = ['title' => 'Ship it?', 'metadata' => [7 => 'x'], 'questions' => [['key' => 'why', 'allow_text' => true]]];
+        $fake = new FakeBeepy();
+        $fake->fail(422, 'validation_failed');
+        foreach ([static fn() => $fake->client->posts()->create($sent), static fn() => $fake->client->asks()->create($ask)] as $call) {
+            try {
+                $call();
+                self::fail('the fake refuses every call');
+            } catch (ApiException $error) {
+                self::assertSame('validation_failed', $error->errorCode);
+            }
+        }
+
+        self::assertSame($sent, $fake->sentPosts()[0]);
+        self::assertSame($ask, $fake->sentAsks()[0]);
     }
 
     public function test_large_whole_numbers_come_back_unchanged(): void

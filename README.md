@@ -55,7 +55,7 @@ $beepy = Beepy::fromEnv();
 $post = $beepy->posts()->create(['title' => 'Deploy finished', 'text' => 'api v2.4.1 is live']);
 ```
 
-It reaches your Beepy workspace, not your own app's users. A key for several channels and no default channel also needs `channel_id`. Array keys go to the API as you type them, so check their spelling.
+It reaches your Beepy workspace, not your own app's users. To reach your app's own users, with their consent, there is [Beepy Connect](https://docs.beepy.io/connect). A key for several channels and no default channel also needs `channel_id`. Array keys go to the API as you type them, so check their spelling.
 
 ## Ask and wait for the answer
 
@@ -72,7 +72,9 @@ $result = $beepy->asks()->createAndWait([
 if ($result->approved()) { /* deploy */ }
 ```
 
-`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. Always call it, never `if ($result)`: PHP takes every object as true, even after a Deny. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. Wait for an answer in a script or a worker, not inside a web request.
+Asks need a paid plan (Pro or higher).
+
+`approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. Always call it, never `if ($result)`: PHP takes every object as true, even after a Deny. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. An idempotency key of your own belongs to one ask: a used one returns the old ask with its old answer. Wait for an answer in a script or a worker, not inside a web request.
 
 ## Report a run
 
