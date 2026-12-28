@@ -19,6 +19,9 @@ use Beepy\Exception\NetworkException;
  */
 final class Http
 {
+    /** The tries of a call that the SDK makes by itself. */
+    private const int OWN_TRIES = 3;
+
     /** A test puts its own in the place of these two. */
     public Clock $clock;
 
@@ -45,6 +48,9 @@ final class Http
      * @param  non-empty-string|null  $body  JSON.
      * @param  bool  $keyGoneIsDone  A refused key on a later try means that an earlier one did the work.
      * @param  float|null  $timeout  Used instead of the client's.
+     * @param  float|null  $within  For a call that the SDK makes by itself: the seconds for all its tries and the waits
+     *                              between them. It is tried three times whatever the client says, and `onRetry` does not
+     *                              hear of it.
      */
     public function call(
         string $method,
@@ -55,17 +61,25 @@ final class Http
         bool $keyGoneIsDone = false,
         bool $onlyOnce = false,
         ?float $timeout = null,
+        ?float $within = null,
     ): Answer {
         $target = $path . self::queryText($query);
         $headers = ["User-Agent: {$this->userAgent}"];
         if ($idempotencyKey !== null) {
             $headers[] = "Idempotency-Key: {$idempotencyKey}";
         }
-        $maxTries = $onlyOnce ? 1 : $this->maxTries;
+        $maxTries = match (true) {
+            $within !== null => self::OWN_TRIES,
+            $onlyOnce => 1,
+            default => $this->maxTries,
+        };
+        $timeout ??= $this->timeout;
+        $deadline = $within === null ? null : $this->clock->now() + $within;
 
         for ($try = 1; ; $try++) {
             try {
-                $answer = $this->network->exchange($method, $target, $headers, $body, $timeout ?? $this->timeout);
+                $limit = $deadline === null ? $timeout : min($timeout, $deadline - $this->clock->now());
+                $answer = $this->network->exchange($method, $target, $headers, $body, $limit);
                 if ($answer->status >= 200 && $answer->status < 300) {
                     return $answer;
                 }
@@ -76,17 +90,20 @@ final class Http
             } catch (NetworkException $error) {
                 // Looked at below, like an error of the API.
             }
-            $this->pauseOrThrow($error, $try, $maxTries);
+            $this->pauseOrThrow($error, $try, $maxTries, $deadline);
         }
     }
 
-    private function pauseOrThrow(ApiException|NetworkException $error, int $try, int $maxTries): void
+    private function pauseOrThrow(ApiException|NetworkException $error, int $try, int $maxTries, ?float $deadline): void
     {
         $wait = Retry::waitBefore($try + 1, $error);
         if ($try >= $maxTries || $wait > Retry::LONGEST_WAIT_S || ! Retry::canHelp($error)) {
             throw $error;
         }
-        if ($this->onRetry !== null) {
+        if ($deadline !== null && $wait >= $deadline - $this->clock->now()) {
+            throw $error; // no time is left for another try
+        }
+        if ($this->onRetry !== null && $deadline === null) {
             ($this->onRetry)($error, $wait, $try + 1);
         }
         $this->clock->sleep($wait);

@@ -58,6 +58,18 @@ final readonly class Problem implements FromFields
     /** The ask as it is now, when it could not be cancelled. */
     public ?Ask $ask;
 
+    /** With `upgrade_required`: the Beepy client that is too old. */
+    public ?string $platform;
+
+    /** With `upgrade_required`: the lowest version that still works. */
+    public ?string $min_version;
+
+    /** With `upgrade_required`: the newest version. */
+    public ?string $latest_version;
+
+    /** With `upgrade_required`: where to update. */
+    public ?string $store_url;
+
     /** @var array<string, mixed> Fields the API sent that this release does not know. */
     public array $extra;
 
@@ -79,6 +91,10 @@ final readonly class Problem implements FromFields
         $this->surface = $from->textOrNull('surface');
         $this->scope = $from->textOrNull('scope');
         $this->ask = $from->objectOrNull('ask', Ask::class);
+        $this->platform = $from->textOrNull('platform');
+        $this->min_version = $from->textOrNull('min_version');
+        $this->latest_version = $from->textOrNull('latest_version');
+        $this->store_url = $from->textOrNull('store_url');
         $this->extra = $from->extra();
     }
 }

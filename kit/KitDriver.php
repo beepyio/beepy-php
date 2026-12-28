@@ -11,6 +11,7 @@ use Beepy\Beepy;
 use Beepy\Exception\ApiException;
 use Beepy\Exception\BeepyException;
 use Beepy\Exception\ConfigException;
+use Beepy\Exception\DetailsException;
 use Beepy\Exception\NetworkException;
 use Beepy\Exception\WebhookException;
 use Beepy\Internal\Answer;
@@ -139,7 +140,11 @@ final class KitDriver
         try {
             $result = $call();
         } catch (\Throwable $error) {
-            $extra = $error instanceof ApiException ? $error->problem?->extra : null;
+            $extra = match (true) {
+                $error instanceof DetailsException => $error->ask->extra,
+                $error instanceof ApiException => $error->problem?->extra,
+                default => null,
+            };
 
             return ['ok' => false, 'error' => $this->error($error), 'extra_keys' => array_keys($extra ?? [])];
         }
@@ -378,6 +383,15 @@ final class KitDriver
         $message = $error->getMessage();
 
         return match (true) {
+            // It is an API error too, so it is looked for first.
+            $error instanceof DetailsException => [
+                'type' => 'details',
+                'message' => $message,
+                'status' => $error->status,
+                'code' => $error->errorCode,
+                'request_id' => $error->request_id,
+                'ask' => $this->written($error->ask),
+            ],
             $error instanceof ApiException => [
                 'type' => 'api',
                 'message' => $message,

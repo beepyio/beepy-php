@@ -12,6 +12,7 @@ use Beepy\Internal\Answer;
 use Beepy\Internal\Clock;
 use Beepy\Internal\Json;
 use Beepy\Internal\Network;
+use Beepy\Internal\SentAsk;
 
 /**
  * The API behind a fake, and its time. It opens no connection.
@@ -47,7 +48,7 @@ final class FakeApi implements Clock, Network
     ];
 
     private const array ASK = [
-        'channel_id' => null, 'connection_id' => null, 'kind' => 'other', 'title' => '', 'text' => null, 'questions' => [],
+        'channel_id' => null, 'connection_id' => null, 'kind' => 'other', 'title' => '', 'text' => null, 'details' => null, 'questions' => [],
         'ref' => null, 'metadata' => null, 'tags' => [], 'tone' => 'neutral', 'callback_endpoint_id' => null,
     ];
 
@@ -355,9 +356,15 @@ final class FakeApi implements Clock, Network
      */
     private static function ask(string $id, array $sent): array
     {
+        $sent = self::known(self::ASK, $sent);
+        if (($sent['details'] ?? null) instanceof \stdClass) {
+            $lines = array_filter(get_object_vars($sent['details']), static fn(mixed $line): bool => $line !== null);
+            $sent['details'] = (object) ($lines + SentAsk::DETAILS);
+        }
+
         return [
             ...self::ASK,
-            ...self::known(self::ASK, $sent),
+            ...$sent,
             'id' => $id,
             'post_id' => self::postIdOf($id),
             'status' => 'pending',

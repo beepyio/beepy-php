@@ -37,6 +37,12 @@ final readonly class Ask implements FromFields
     /** The text under the title. */
     public ?string $text;
 
+    /** Exactly what a yes starts. Null when the ask was made without. */
+    public ?AskDetails $details;
+
+    /** The newer ask that took the place of this one, once it was answered. Then its answer does not count any more. */
+    public ?AskChange $changed;
+
     /** @var list<AskQuestion> One to four questions, answered together. */
     public array $questions;
 
@@ -102,6 +108,8 @@ final readonly class Ask implements FromFields
         $this->kind = $from->text('kind');
         $this->title = $from->text('title');
         $this->text = $from->textOrNull('text');
+        $this->details = $from->wholeOrNull('details', AskDetails::class);
+        $this->changed = $from->presentOrNull('changed', AskChange::class);
         $this->questions = $from->objects('questions', AskQuestion::class);
         $this->ref = $from->textOrNull('ref');
         $this->metadata = $from->mapOrNull('metadata');
@@ -133,5 +141,28 @@ final readonly class Ask implements FromFields
     public function approved(string $question = 'confirm', string $option = 'approve'): bool
     {
         return $this->status === 'answered' && ($this->answer->answers[$question]->options ?? null) === [$option];
+    }
+
+    /**
+     * Whether `approved()` is true and the ask showed exactly what you are about to start: `runs` and `where`, letter for
+     * letter. Every doubt is false: an ask without `details`, a place that only one side names, an ask that a newer one
+     * has replaced.
+     *
+     * Call it right before you start, with what you start then and not with what the ask holds. It does not know whether
+     * a yes was used before: start once for each yes.
+     *
+     * @param  string  $runs  What you are about to start, as you sent it in `details`, with `…` where you hid a secret.
+     * @param  string|null  $where  As in `details`. Null when the ask named no place.
+     * @param  string  $question  The `key` of the question.
+     * @param  string  $option  The `key` of the option.
+     */
+    public function approvedFor(string $runs, ?string $where = null, string $question = 'confirm', string $option = 'approve'): bool
+    {
+        return $this->approved($question, $option)
+            && $this->changed === null
+            && $this->details !== null
+            && $runs !== ''
+            && $runs === $this->details->runs
+            && $where === $this->details->where;
     }
 }

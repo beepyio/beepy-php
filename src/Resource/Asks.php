@@ -7,6 +7,9 @@ declare(strict_types=1);
 
 namespace Beepy\Resource;
 
+use Beepy\Exception\ApiException;
+use Beepy\Exception\BeepyException;
+use Beepy\Exception\DetailsException;
 use Beepy\Internal\Check;
 use Beepy\Internal\Http;
 use Beepy\Internal\Json;
@@ -19,6 +22,9 @@ use Beepy\WaitResult;
 /** Asks: questions that people answer in the Beepy app. */
 final readonly class Asks
 {
+    /** The time for the cancel of an ask that does not show what was sent, with all its tries. */
+    private const float TAKE_BACK_S = 10.0;
+
     /** @internal */
     public function __construct(private Http $http) {}
 
@@ -26,10 +32,11 @@ final readonly class Asks
      * Sends an ask and returns at once, without waiting for the answer.
      *
      * The keys of `$ask` go to the API as you type them: `title` and `questions` are required; `text`, `channel_id`,
-     * `priority`, `kind`, `expires_in`, `ref`, `metadata`, `callback_endpoint_id`, `test_outcome`, `url`, `event`, `tags`,
-     * `tone`, `body`, `body_type` and `language` are optional.
+     * `priority`, `kind`, `details`, `expires_in`, `ref`, `metadata`, `callback_endpoint_id`, `test_outcome`, `url`,
+     * `event`, `tags`, `tone`, `body`, `body_type` and `language` are optional.
      *
-     * When another ask comes back than the one that was sent, that is an `ApiException`.
+     * When another ask comes back than the one that was sent, that is an `ApiException`. With `details`, the ask must
+     * also show exactly those; else it is canceled, and that is a `DetailsException` with the ask.
      *
      * @param  array<string, mixed>  $ask
      * @param  string|null  $idempotencyKey  The same key sends the same ask only once. Without one, every call sends.
@@ -38,6 +45,8 @@ final readonly class Asks
     public function create(array $ask, ?string $idempotencyKey = null): Ask
     {
         $body = Json::write((object) self::withLists($ask));
+        $sent = new SentAsk($body);
+        $sent->checkDetails();
         $answer = $this->http->call(
             'POST',
             '/v1/asks',
@@ -45,7 +54,12 @@ final readonly class Asks
             idempotencyKey: Check::idempotencyKey($idempotencyKey),
         );
 
-        return $answer->newAsk(new SentAsk($body), $answer->isReplayed($idempotencyKey));
+        $created = $answer->newAsk($sent, $answer->isReplayed($idempotencyKey));
+        if (! $sent->showsDetails($answer->body)) {
+            throw new DetailsException($answer->status, $answer->header('X-Request-Id'), $this->takeBack($created));
+        }
+
+        return $created;
     }
 
     /** One ask, with its answer once there is one. */
@@ -101,7 +115,8 @@ final readonly class Asks
     /**
      * Sends an ask and waits for its answer: `create`, then `waitForAnswer`.
      *
-     * Look at the result with `approved()`: `if ($result)` alone is always true.
+     * Look at the result with `approved()`, or with `approvedFor()` when the ask has `details`: `if ($result)` alone is
+     * always true.
      *
      * With an idempotency key that was used before, this is the earlier ask, and its answer counts again.
      *
@@ -138,6 +153,22 @@ final readonly class Asks
         }
 
         return $ask;
+    }
+
+    /** Cancels a pending ask that nobody may say yes to, and returns it as it is then. It never throws. */
+    private function takeBack(Ask $ask): Ask
+    {
+        if ($ask->status !== 'pending') {
+            return $ask;
+        }
+        try {
+            $after = $this->http->call('DELETE', self::path($ask->id), within: self::TAKE_BACK_S)->ask($ask->id);
+        } catch (BeepyException $error) {
+            // Too late: the problem says how the ask ended.
+            $after = $error instanceof ApiException && $error->status === 409 ? $error->problem?->ask : null;
+        }
+
+        return $after !== null && $after->status !== '' && strcasecmp($after->id, $ask->id) === 0 ? $after : $ask;
     }
 
     private function untilAnswered(string $askId, float $timeout, bool $replayed): WaitResult

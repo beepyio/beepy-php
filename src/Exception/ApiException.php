@@ -10,7 +10,7 @@ namespace Beepy\Exception;
 use Beepy\Model\Problem;
 
 /** The API answered with an error. Tell errors apart by `$errorCode`; `getCode()` gives the HTTP status. */
-final class ApiException extends \RuntimeException implements BeepyException
+class ApiException extends \RuntimeException implements BeepyException
 {
     /** @internal */
     public function __construct(
@@ -28,3 +28,5 @@ final class ApiException extends \RuntimeException implements BeepyException
         parent::__construct($errorCode, $status);
     }
 }
+
+// @php-cs-fixer-ignore final_class - DetailsException is one too, so that code which catches this one catches both
