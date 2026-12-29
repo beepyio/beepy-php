@@ -15,6 +15,8 @@ Beepy\Exception\ApiException->retry_after_s: ?int
 Beepy\Exception\ApiException->status: int
 Beepy\Exception\BeepyException
 Beepy\Exception\ConfigException extends InvalidArgumentException implements Beepy\Exception\BeepyException
+Beepy\Exception\DetailsException extends Beepy\Exception\ApiException implements Beepy\Exception\BeepyException
+Beepy\Exception\DetailsException->ask: Beepy\Model\Ask
 Beepy\Exception\NetworkException extends RuntimeException implements Beepy\Exception\BeepyException
 Beepy\Exception\NetworkException->reason: string
 Beepy\Exception\NetworkException->url: string
@@ -26,12 +28,15 @@ Beepy\Model\AnswerValue->text: ?string
 Beepy\Model\Ask
 Beepy\Model\Ask->answer: ?Beepy\Model\AskAnswer
 Beepy\Model\Ask->approved(string $question = 'confirm', string $option = 'approve'): bool
+Beepy\Model\Ask->approvedFor(string $runs, ?string $where = null, string $question = 'confirm', string $option = 'approve'): bool
 Beepy\Model\Ask->callback_endpoint_id: ?string
 Beepy\Model\Ask->cancelled_at: ?string
 Beepy\Model\Ask->cancelled_by: ?string
+Beepy\Model\Ask->changed: ?Beepy\Model\AskChange
 Beepy\Model\Ask->channel_id: ?string
 Beepy\Model\Ask->connection_id: ?string
 Beepy\Model\Ask->created_at: string
+Beepy\Model\Ask->details: ?Beepy\Model\AskDetails
 Beepy\Model\Ask->dry_run: ?bool
 Beepy\Model\Ask->escalation: ?Beepy\Model\AskEscalation
 Beepy\Model\Ask->expires_at: string
@@ -56,6 +61,21 @@ Beepy\Model\AskAnswer->answered_at: string
 Beepy\Model\AskAnswer->answered_by: ?Beepy\Model\PersonName
 Beepy\Model\AskAnswer->answers: array<string, AnswerValue>
 Beepy\Model\AskAnswer->source: ?string
+Beepy\Model\AskChange
+Beepy\Model\AskChange->ask_id: string
+Beepy\Model\AskChange->at: string
+Beepy\Model\AskChange->now: ?string
+Beepy\Model\AskDetails
+Beepy\Model\AskDetails->about: ?string
+Beepy\Model\AskDetails->changes: ?string
+Beepy\Model\AskDetails->checks: ?string
+Beepy\Model\AskDetails->hidden_parts: int
+Beepy\Model\AskDetails->permanent: bool
+Beepy\Model\AskDetails->replaces: ?string
+Beepy\Model\AskDetails->runs: string
+Beepy\Model\AskDetails->runs_kind: ?string
+Beepy\Model\AskDetails->tied: bool
+Beepy\Model\AskDetails->where: ?string
 Beepy\Model\AskEscalation
 Beepy\Model\AskEscalation->escalated_at: ?string
 Beepy\Model\AskEscalation->stand_in_notified_at: ?string
@@ -221,13 +241,17 @@ Beepy\Model\Problem->code: string
 Beepy\Model\Problem->detail: ?string
 Beepy\Model\Problem->errors: list<FieldError>|null
 Beepy\Model\Problem->extra: array<string, mixed>
+Beepy\Model\Problem->latest_version: ?string
 Beepy\Model\Problem->limit: ?int
 Beepy\Model\Problem->limit_key: ?string
+Beepy\Model\Problem->min_version: ?string
+Beepy\Model\Problem->platform: ?string
 Beepy\Model\Problem->request_id: string
 Beepy\Model\Problem->resets_at: ?string
 Beepy\Model\Problem->retry_after_s: ?int
 Beepy\Model\Problem->scope: ?string
 Beepy\Model\Problem->status: int
+Beepy\Model\Problem->store_url: ?string
 Beepy\Model\Problem->surface: ?string
 Beepy\Model\Problem->title: string
 Beepy\Model\Problem->type: string
@@ -314,6 +338,7 @@ Beepy\Testing\SignedEvent->headers: array<string, string>
 Beepy\Testing\SignedEvent->payload: string
 Beepy\WaitResult
 Beepy\WaitResult->approved(string $question = 'confirm', string $option = 'approve'): bool
+Beepy\WaitResult->approvedFor(string $runs, ?string $where = null, string $question = 'confirm', string $option = 'approve'): bool
 Beepy\WaitResult->ask: Beepy\Model\Ask
 Beepy\WaitResult->end: string
 Beepy\WaitResult->replayed: bool

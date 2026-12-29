@@ -18,6 +18,10 @@ final class Check
 {
     public const string WHITE_SPACE = " \t\n\r\v\f";
 
+    /** What the API takes out of a line of `details`: characters nobody sees, and spaces at its ends. */
+    private const string NOT_IN_A_LINE = '/^ | $|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\x{34F}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{180B}-\x{180F}\x{2065}\x{2800}\x{3164}'
+        . '\x{FFA0}\x{FFF0}-\x{FFF8}\x{E0000}-\x{E0FFF}]|(?<!\p{So})[\x{FE00}-\x{FE0F}]/uD';
+
     /** The API key without white space around it. */
     public static function apiKey(#[\SensitiveParameter] string $apiKey): string
     {
@@ -90,6 +94,17 @@ final class Check
         }
 
         return $value;
+    }
+
+    /**
+     * A line of `details` as it will be shown. One that the API would change could not be compared with what comes back,
+     * and the ask would be on a phone by then.
+     */
+    public static function shownLine(string $name, string $value): void
+    {
+        if ($value === '' || preg_match(self::NOT_IN_A_LINE, $value) !== 0) {
+            throw new ConfigException("{$name} must be one line, not empty, without spaces at its ends and characters nobody sees");
+        }
     }
 
     /** A time limit. */

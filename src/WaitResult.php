@@ -43,4 +43,22 @@ final readonly class WaitResult
     {
         return $this->end === 'answered' && $this->ask->approved($question, $option);
     }
+
+    /**
+     * Whether `approved()` is true and the ask showed exactly what you are about to start: `runs` and `where`, letter for
+     * letter. Every doubt is false: an ask without `details`, a place that only one side names, an ask that a newer one
+     * has replaced.
+     *
+     * Call it right before you start, with what you start then and not with what the ask holds. It does not know whether
+     * a yes was used before: start once for each yes.
+     *
+     * @param  string  $runs  What you are about to start, as you sent it in `details`, with `…` where you hid a secret.
+     * @param  string|null  $where  As in `details`. Null when the ask named no place.
+     * @param  string  $question  The `key` of the question.
+     * @param  string  $option  The `key` of the option.
+     */
+    public function approvedFor(string $runs, ?string $where = null, string $question = 'confirm', string $option = 'approve'): bool
+    {
+        return $this->end === 'answered' && $this->ask->approvedFor($runs, $where, $question, $option);
+    }
 }

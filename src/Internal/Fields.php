@@ -116,6 +116,38 @@ final class Fields
     }
 
     /**
+     * An object that counts as a whole: when a part of it is of another type, it reads as missing too, and never as an
+     * object without that part.
+     *
+     * @template T of FromFields
+     *
+     * @param  class-string<T>  $class
+     * @return T|null
+     */
+    public function wholeOrNull(string $name, string $class): ?FromFields
+    {
+        $value = $this->take($name);
+        try {
+            return $value instanceof \stdClass ? new $class(new self($value)) : $this->nothing($value);
+        } catch (WrongType) {
+            return $this->nothing($value);
+        }
+    }
+
+    /**
+     * An object that says something by being there. One that cannot be read is there too, without what it holds.
+     *
+     * @template T of FromFields
+     *
+     * @param  class-string<T>  $class
+     * @return T|null
+     */
+    public function presentOrNull(string $name, string $class): ?FromFields
+    {
+        return isset($this->data[$name]) ? $this->object($name, $class) : $this->objectOrNull($name, $class);
+    }
+
+    /**
      * @template T of FromFields
      *
      * @param  class-string<T>  $class

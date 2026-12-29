@@ -76,6 +76,43 @@ Asks need a paid plan (Pro or higher).
 
 `approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. Always call it, never `if ($result)`: PHP takes every object as true, even after a Deny. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. An idempotency key of your own belongs to one ask: a used one returns the old ask with its old answer. Wait for an answer in a script or a worker, not inside a web request.
 
+### Show exactly what a yes starts
+
+With `details` the ask shows what will run, letter for letter, and where. `approvedFor()` is true only for a yes to exactly that:
+
+```php
+$command = './deploy.sh --env production';
+$where = 'api-prod · /srv/api';
+
+$result = $beepy->asks()->createAndWait([
+    'title' => 'Deploy to production?',
+    'kind' => 'deploy',
+    'expires_in' => 600,
+    'questions' => [['key' => 'confirm', 'options' => [
+        ['key' => 'approve', 'label' => 'Approve', 'recommended' => true],
+        ['key' => 'deny', 'label' => 'Deny'],
+    ]]],
+    'details' => [
+        'runs' => $command,
+        'runs_kind' => 'command',
+        'where' => $where,
+        'changes' => '2 tables',
+        'permanent' => false,
+        'tied' => true,
+        'hidden_parts' => 0,
+    ],
+], timeout: 600);
+if ($result->approvedFor($command, $where)) { /* start exactly this command, once */ }
+```
+
+- **Compare with what you are about to start**, right before you start it, not with what the ask holds. When the command has changed since, ask again, with the ID of the old ask in `replaces` of the `details`. The old ask then has `changed`, and `approvedFor()` is false for it.
+- **Every doubt is a no:** an ask without `details`, one more space, a `where` that only one side names.
+- **`'tied' => true` is your promise** that you start only what `runs` and `where` show, once. Beepy cannot check it, and the SDK does not know whether a yes was used before.
+- **Hide secrets yourself:** put `…` in the place of each and count them in `hidden_parts`, then compare with that same text. Never hide what a shell acts on. Beepy refuses the keys it recognizes, but no filter finds every secret.
+- `text` cannot be sent with `details`: Beepy writes it, for apps that do not show the details yet.
+
+When Beepy does not show exactly the `details` you sent, for example an API that does not know them yet, `create` and `createAndWait` cancel the ask and throw a `DetailsException` (its `$errorCode` is `details_not_shown`). Its `$ask` is the ask after the cancel; if that is still `pending`, the cancel failed and the ask may be open in Beepy.
+
 ## Report a run
 
 Report a job's progress, from start to end. Like asks, runs need a paid plan (Pro or higher). Use `$run->id`, as here: a key for several channels cannot use the `run_key` in its place.

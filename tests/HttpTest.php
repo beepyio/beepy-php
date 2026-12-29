@@ -120,6 +120,17 @@ final class HttpTest extends TestCase
         self::assertSame('key', (new Beepy(self::KEY, "http://{$server->host}", PHP_FLOAT_MAX))->key()->get()->id);
     }
 
+    /** A connection that is kept may be dead when the next call needs it, and nothing says so until the time is up. */
+    public function test_no_call_goes_over_the_connection_of_an_earlier_one(): void
+    {
+        $server = new Server(Server::answer('{}', '200 OK', 'Connection: keep-alive', 'Keep-Alive: timeout=60'), hold: true);
+        $client = new Beepy(self::KEY, "http://{$server->host}", timeout: 2, maxTries: 1);
+        for ($call = 1; $call <= 3; $call++) {
+            self::assertSame(200, $client->request('GET', '/v1/key')->status);
+        }
+        self::assertCount(3, $server->requests());
+    }
+
     public function test_a_lost_answer_is_a_network_error(): void
     {
         $reasons = [];

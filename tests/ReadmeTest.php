@@ -43,7 +43,7 @@ final class ReadmeTest extends TestCase
     private static function blocks(): array
     {
         $readme = (string) file_get_contents(__DIR__ . '/../README.md');
-        preg_match_all('/^## ([^\n]+)\n(?:(?!^## ).)*?^```php\n(.*?)^```$/ms', $readme, $found);
+        preg_match_all('/^##+ ([^\n]+)\n(?:(?!^##+ ).)*?^```php\n(.*?)^```$/ms', $readme, $found);
         self::assertSame(substr_count($readme, '```php'), count($found[0]), 'a part with two blocks, or a block without a heading');
 
         return array_combine($found[1], $found[2]);
@@ -69,8 +69,13 @@ final class ReadmeTest extends TestCase
     /** @return array<string, mixed> */
     private static function fixture(string $name): array
     {
+        $file = self::kit() . "/fixtures/{$name}.json";
+        if (! file_exists($file)) {
+            self::markTestSkipped("needs a kit with {$name}");
+        }
+
         /** @var array<string, mixed> */
-        return json_decode((string) file_get_contents(self::kit() . "/fixtures/{$name}.json"), true, 512, JSON_THROW_ON_ERROR);
+        return json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -129,7 +134,7 @@ final class ReadmeTest extends TestCase
     public function test_every_block_is_tested(): void
     {
         self::assertSame(
-            ['API key', 'First post', 'Ask and wait for the answer', 'Report a run', 'Check a webhook signature', 'Errors and retries', 'Test your code'],
+            ['API key', 'First post', 'Ask and wait for the answer', 'Show exactly what a yes starts', 'Report a run', 'Check a webhook signature', 'Errors and retries', 'Test your code'],
             array_keys(self::blocks()),
         );
     }
@@ -169,6 +174,45 @@ final class ReadmeTest extends TestCase
         ];
         $program = self::program('Ask and wait for the answer', after: 'echo $result->end, " ", var_export($result->approved(), true);');
         self::assertSame([0, $expected], self::play($program, $timeline));
+    }
+
+    /** @return iterable<array{array<string, string>, string}> */
+    public static function shown(): iterable
+    {
+        yield 'the same' => [[], '0 answered true'];
+        yield 'another command by the time of the answer' => [['runs' => './deploy.sh --env staging'], '0 answered false'];
+    }
+
+    /** @param array<string, string> $other */
+    #[DataProvider('shown')]
+    public function test_show_exactly_what_a_yes_starts(array $other, string $expected): void
+    {
+        $title = ['title' => 'Deploy to production?'];
+        $ask = self::fixture('ask.answered-with-details');
+        self::assertIsArray($ask['details']);
+        self::assertIsString($ask['id']);
+        $body = [
+            ...$title,
+            'kind' => 'deploy',
+            'expires_in' => 600,
+            'questions' => [['key' => 'confirm', 'options' => [
+                ['key' => 'approve', 'label' => 'Approve', 'recommended' => true],
+                ['key' => 'deny', 'label' => 'Deny'],
+            ]]],
+            'details' => [
+                'runs' => './deploy.sh --env production', 'runs_kind' => 'command', 'where' => 'api-prod · /srv/api', 'changes' => '2 tables',
+                'permanent' => false, 'tied' => true, 'hidden_parts' => 0,
+            ],
+        ];
+        $timeline = [
+            self::post('/v1/asks', $body, ['status' => 201, 'json' => [...self::fixture('ask.with-details'), ...$title]]),
+            [
+                'request' => ['method' => 'GET', 'path' => "/v1/asks/{$ask['id']}/wait"],
+                'respond' => ['status' => 200, 'json' => [...$ask, ...$title, 'details' => [...$ask['details'], ...$other]]],
+            ],
+        ];
+        $program = self::program('Show exactly what a yes starts', after: 'echo $result->end, " ", var_export($result->approvedFor($command, $where), true);');
+        self::assertSame($expected, implode(' ', self::play($program, $timeline)));
     }
 
     public function test_report_a_run(): void
