@@ -36,7 +36,7 @@
 composer require beepyio/beepy
 ```
 
-You need PHP 8.3 or newer and the **Beepy mobile app** on your phone. In a Laravel app, use [`beepyio/beepy-laravel`](https://github.com/beepyio/beepy-laravel).
+You need PHP 8.3 or newer and the **Beepy mobile app** on your phone ([App Store](https://apps.apple.com/app/beepy/id6846029689) · [Google Play](https://play.google.com/store/apps/details?id=io.beepy.app)). In a Laravel app, use [`beepyio/beepy-laravel`](https://github.com/beepyio/beepy-laravel).
 
 ## API key
 
@@ -78,7 +78,7 @@ Asks need a paid plan (Pro or higher).
 
 ## Report a run
 
-Report a job's progress, from start to end. Use `$run->id`, as here: a key for several channels cannot use the `run_key` in its place.
+Report a job's progress, from start to end. Like asks, runs need a paid plan (Pro or higher). Use `$run->id`, as here: a key for several channels cannot use the `run_key` in its place.
 
 ```php
 $run = $beepy->runs()->start(['run_key' => 'backup:2026-12-22', 'title' => 'Nightly backup', 'step_count' => 3]);
